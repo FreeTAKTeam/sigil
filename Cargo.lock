@@ -2529,6 +2529,7 @@ dependencies = [
  "rubato",
  "rusb",
  "rusqlite",
+ "rustfft",
  "sdr-dsp",
  "sdr-types",
  "serde",

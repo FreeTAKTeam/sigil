@@ -15,7 +15,9 @@ use sdr_dsp::taps;
 use sdr_types::Complex;
 
 use crate::audio::SAMPLE_RATE;
-use crate::capture::{AUDIO_FRAME_LEN, FRAME_MS};
+#[cfg(test)]
+use crate::capture::OVERLOAD_DBFS;
+use crate::capture::{AUDIO_FRAME_LEN, FRAME_MS, Level};
 use crate::output::log;
 
 pub use driver::Device;
@@ -120,6 +122,8 @@ pub struct Nfm {
     squelch_buffer: [Complex; IF_FRAME_LEN],
     discriminator_audio: [f32; IF_FRAME_LEN],
     voice: VoiceAudio,
+    /// Fraction of the last block's I/Q bytes at the ADC limits.
+    adc_clipped: f32,
 }
 
 pub struct VoiceAudio {
@@ -182,10 +186,27 @@ impl Nfm {
             squelch_buffer: [Complex::default(); IF_FRAME_LEN],
             discriminator_audio: [0.0; IF_FRAME_LEN],
             voice: VoiceAudio::new()?,
+            adc_clipped: 0.0,
         })
     }
 
+    /// The last block's receiver level.
+    fn level(&self) -> Level {
+        Level {
+            channel_dbfs: self.squelch.diagnostic_snapshot().last_measured_db,
+            adc_clipped: self.adc_clipped,
+        }
+    }
+
     fn process(&mut self, bytes: &[u8]) -> Result<()> {
+        let clipped = bytes
+            .iter()
+            .filter(|&&byte| byte == 0 || byte == 255)
+            .count();
+        // A block holds at most a few hundred thousand bytes: exact in f32.
+        #[expect(clippy::cast_precision_loss)]
+        let fraction = clipped as f32 / bytes.len().max(1) as f32;
+        self.adc_clipped = fraction;
         for (sample, pair) in self.iq.iter_mut().zip(bytes.chunks_exact(2)) {
             *sample = Complex::new(
                 (f32::from(pair[0]) - 127.5) / 127.5,
@@ -218,6 +239,8 @@ pub enum Event<'a> {
         discriminator_audio: &'a [f32],
         /// When the block's last sample arrived over USB.
         at: DateTime<Utc>,
+        /// Receiver level of the block.
+        level: Level,
     },
     /// I/Q was dropped before the next frame: this many 20 ms blocks,
     /// rounded up, including a discarded partial block.
@@ -446,6 +469,7 @@ fn process(
                 audio: &nfm.voice.audio,
                 discriminator_audio: &nfm.discriminator_audio,
                 at: read_at - usb_duration(input.len()),
+                level: nfm.level(),
             })?;
 
             if monitor_power {
@@ -759,6 +783,36 @@ mod tests {
                 assert!(!nfm.squelch.is_open(), "off-channel signal opened squelch");
             }
         }
+        Ok(())
+    }
+
+    /// An on-channel carrier at a normal level stays below the overload
+    /// threshold; one driven past the ADC limits reaches it and reports the
+    /// clipped bytes.
+    #[test]
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn an_overdriven_carrier_reaches_the_overload_threshold() -> Result<()> {
+        let level_at = |amplitude: f64| -> Result<Level> {
+            let mut nfm = Nfm::new(Some(-32.0))?;
+            let mut frame = vec![0; USB_FRAME_BYTES];
+            let mut phase = 0.0_f64;
+            for _ in 0..5 {
+                for pair in frame.chunks_exact_mut(2) {
+                    phase += 800.0 * TAU / f64::from(USB_RATE);
+                    let (q, i) = phase.sin_cos();
+                    pair[0] = (127.5 + amplitude * i).round().clamp(0.0, 255.0) as u8;
+                    pair[1] = (127.5 + amplitude * q).round().clamp(0.0, 255.0) as u8;
+                }
+                nfm.process(&frame)?;
+            }
+            Ok(nfm.level())
+        };
+        let normal = level_at(55.0)?;
+        assert!(normal.channel_dbfs < OVERLOAD_DBFS - 3.0, "{normal:?}");
+        assert!(normal.adc_clipped == 0.0, "{normal:?}");
+        let overdriven = level_at(400.0)?;
+        assert!(overdriven.channel_dbfs >= OVERLOAD_DBFS, "{overdriven:?}");
+        assert!(overdriven.adc_clipped > 0.5, "{overdriven:?}");
         Ok(())
     }
 }

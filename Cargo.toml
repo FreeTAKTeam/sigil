@@ -53,6 +53,7 @@ rtl-sdr-rs = "=0.4.3"
 rmpv = "1"
 rns-transport = { package = "reticulum-rs-transport", git = "https://github.com/FreeTAKTeam/LXMF-rs.git", rev = "008bf9e1cbc2b3f6859abf21f64dfdb87be8621f" }
 rubato = "0.16"
+rustfft = "6"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 # Not imported: unifies `vendored` into librtlsdr-rs's rusb so libusb is built from source.
 rusb = { version = "0.9", features = ["vendored"], optional = true }

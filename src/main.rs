@@ -7,6 +7,7 @@ mod identity;
 mod intents;
 mod model;
 mod output;
+mod preprocess;
 mod processing;
 mod publisher;
 mod radio;
@@ -155,6 +156,9 @@ struct CommonArgs {
     /// Save each clip as 16 kHz mono WAV.
     #[arg(long, global = true)]
     save_wav: bool,
+    /// Retry a rejected MECP command on cleaned audio. Keeps the original WAV.
+    #[arg(long, global = true)]
+    preprocess: bool,
 }
 
 #[derive(Subcommand)]
@@ -192,6 +196,13 @@ enum Command {
         /// packet that still identifies the speaker.
         #[arg(long, value_parser = clap::value_parser!(u64).range(0..=10_000))]
         trailing_id_gap_ms: Option<u64>,
+    },
+    /// Compare original and cleaned recordings offline. Writes one JSON line per input.
+    CompareWav {
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        #[arg(long)]
+        config: Option<PathBuf>,
     },
     /// Transcribe a local WAV file.
     Wav {
@@ -240,6 +251,10 @@ fn main() -> Result<()> {
         .as_deref()
         .unwrap_or_else(|| common.backend.default_model());
     let command = match command {
+        Command::CompareWav { inputs, config } => {
+            let engine = offline_kodiak(config.as_deref(), common.backend, model)?;
+            return preprocess::compare(&engine, &inputs);
+        }
         Command::Radios { config, action } => return radios::run(&config, action),
         Command::Setup { config } => {
             return setup::run(
@@ -256,7 +271,8 @@ fn main() -> Result<()> {
         }
         other => other,
     };
-    let output = Output::new(common.output_dir, common.frequency_hz, common.save_wav)?;
+    let mut output = Output::new(common.output_dir, common.frequency_hz, common.save_wav)?;
+    output.preprocess = common.preprocess;
     match command {
         Command::Listen {
             settings,
@@ -335,6 +351,7 @@ fn main() -> Result<()> {
                         signal_first_frame: 0,
                         signal_last_frame: 0,
                         audio,
+                        signal: None,
                     },
                     Source::Wav,
                 )
@@ -360,7 +377,7 @@ fn main() -> Result<()> {
             &output,
             &offline_kodiak(config.as_deref(), common.backend, model)?,
         ),
-        Command::Radios { .. } | Command::Setup { .. } => {
+        Command::Radios { .. } | Command::Setup { .. } | Command::CompareWav { .. } => {
             unreachable!("handled before the output directory is created")
         }
     }
@@ -474,8 +491,15 @@ fn listen(
                                 audio,
                                 discriminator_audio,
                                 at,
+                                level,
                             } => {
-                                ingress.push(open, audio, discriminator_audio, at);
+                                ingress.push_measured(
+                                    open,
+                                    audio,
+                                    discriminator_audio,
+                                    at,
+                                    Some(level),
+                                );
                             }
                             radio::Event::Lost { frames } => ingress.skip(frames),
                         }

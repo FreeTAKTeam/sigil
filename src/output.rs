@@ -15,6 +15,7 @@ pub struct Output {
     directory: PathBuf,
     frequency_hz: u32,
     save_wav: bool,
+    pub preprocess: bool,
 }
 
 #[derive(Clone, Copy, Serialize, serde::Deserialize)]
@@ -37,6 +38,13 @@ struct Transcript<'a> {
     audio_file: Option<&'a str>,
     /// Kodiak's chat, intent or rejection for this transcript.
     kodiak: &'a KodiakResult,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    original_kodiak: Option<&'a KodiakResult>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preprocessing: Option<&'a crate::preprocess::Attempts>,
+    /// Receiver level during the transmission (live reception only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    signal: Option<&'a crate::capture::SignalReport>,
 }
 
 impl Output {
@@ -47,6 +55,7 @@ impl Output {
             directory,
             frequency_hz,
             save_wav,
+            preprocess: false,
         })
     }
 
@@ -94,6 +103,27 @@ impl Output {
         );
     }
 
+    /// With `--preprocess`, retries a rejected command on altered audio.
+    fn retry(
+        &self,
+        engine: &Engine,
+        clip: &Clip,
+        original: &KodiakResult,
+    ) -> crate::preprocess::Attempts {
+        if !self.preprocess {
+            return crate::preprocess::Attempts::default();
+        }
+        let attempts = crate::preprocess::retry(engine, &clip.audio, original, false)
+            .unwrap_or_else(|error| {
+                log(format_args!("Audio retry failed: {error}"));
+                crate::preprocess::Attempts::default()
+            });
+        if let Some(method) = attempts.selected {
+            log(format_args!("Kodiak accepted {method} audio on retry"));
+        }
+        attempts
+    }
+
     pub fn transcribe(&self, engine: &Engine, clip: &Clip, source: Source) -> Result<KodiakResult> {
         let prefix = format!(
             "{}_{}_",
@@ -120,7 +150,10 @@ impl Output {
             None
         };
 
-        let result = engine.process_audio(&AudioInput::mono_16k(clip.audio.clone()))?;
+        warn_if_overloaded(clip);
+        let original = engine.process_audio(&AudioInput::mono_16k(clip.audio.clone()))?;
+        let attempts = self.retry(engine, clip, &original);
+        let result = attempts.result().unwrap_or(&original);
         let text = result.transcript();
         let now = Utc::now();
         let frequency = frequency_label(self.frequency_hz);
@@ -129,7 +162,7 @@ impl Output {
         } else {
             log_at(now, format_args!("{frequency} Transcript: {text}"));
         }
-        match &result {
+        match result {
             KodiakResult::Chat { .. } => {}
             KodiakResult::Intent {
                 intent,
@@ -152,7 +185,7 @@ impl Output {
             )),
         }
         if let KodiakResult::Intent { corrections, .. } | KodiakResult::Rejected { corrections, .. } =
-            &result
+            result
             && !corrections.is_empty()
         {
             let heard: Vec<String> = corrections
@@ -173,14 +206,18 @@ impl Output {
                 .as_deref()
                 .and_then(Path::file_name)
                 .and_then(std::ffi::OsStr::to_str),
-            kodiak: &result,
+            kodiak: result,
+            original_kodiak: attempts.selected.map(|_| &original),
+            preprocessing: (attempts.cleaned.is_some() || attempts.shortened.is_some())
+                .then_some(&attempts),
+            signal: clip.signal.as_ref(),
         };
         serde_json::to_writer_pretty(json.as_file_mut(), &transcript)
             .context("write transcript JSON")?;
         writeln!(json)?;
         persist(json, &json_path)?;
         log(format_args!("Transcript saved to {}", json_path.display()));
-        Ok(result)
+        Ok(attempts.result().cloned().unwrap_or(original))
     }
 }
 
@@ -206,4 +243,15 @@ fn log_at(time: DateTime<Utc>, message: impl Display) {
         "[{}] {message}",
         time.with_timezone(&Local).format("%H:%M:%S")
     );
+}
+
+/// Logs a warning when the receiver was saturated during the transmission.
+fn warn_if_overloaded(clip: &Clip) {
+    if let Some(signal) = clip.signal.filter(|signal| signal.overloaded) {
+        log(format_args!(
+            "Receiver overloaded: channel peak {:+.1} dBFS. Expect distorted speech; \
+             lower the gain or move the transmitter further away",
+            signal.peak_dbfs
+        ));
+    }
 }
