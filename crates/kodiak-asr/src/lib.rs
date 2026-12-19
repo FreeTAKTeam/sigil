@@ -10,10 +10,55 @@
 //!
 //! Model paths are always supplied by the caller; this crate has no default
 //! locations.
+//!
+//! Parakeet can also run with beam search and a list of hotwords, phrases the
+//! search favours (contextual biasing); see [`ParakeetOptions`] and
+//! [`load_parakeet`].
 
 use std::path::Path;
 
 use kodiak_core::{KodiakError, Transcriber};
+
+mod hotwords;
+
+pub use hotwords::{Hotword, PieceTable, parse_hotwords};
+
+/// The hotword list for Kodiak's English command vocabulary.
+pub const KODIAK_HOTWORDS_EN: &str = include_str!("../hotwords/kodiak-en.txt");
+
+/// How Parakeet searches for a transcript.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Decoding {
+    /// Greedy search, the default: fastest, no hotwords.
+    Greedy,
+    /// Modified beam search keeping `paths` hypotheses; required for hotwords.
+    Beam {
+        /// Hypotheses kept per frame.
+        paths: u16,
+    },
+}
+
+/// Parakeet settings beyond the model directory.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ParakeetOptions {
+    /// Search method.
+    pub decoding: Decoding,
+    /// Phrases to favour during beam search.
+    pub hotwords: Vec<Hotword>,
+    /// Boost per matched word piece for hotwords without their own.
+    pub hotwords_score: f32,
+}
+
+impl Default for ParakeetOptions {
+    /// Greedy search without hotwords, as [`load`] uses.
+    fn default() -> Self {
+        Self {
+            decoding: Decoding::Greedy,
+            hotwords: Vec::new(),
+            hotwords_score: 1.5,
+        }
+    }
+}
 
 /// Available recognizer backends.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,6 +83,21 @@ pub fn load(backend: Backend, model: &Path) -> Result<Box<dyn Transcriber>, Kodi
         #[cfg(feature = "parakeet")]
         Backend::Parakeet => Ok(Box::new(parakeet::Parakeet::load(model)?)),
     }
+}
+
+/// Loads Parakeet with the given search settings.
+///
+/// # Errors
+///
+/// Returns [`KodiakError::AsrUnavailable`] when the model is missing or fails
+/// to load, when hotwords are given with greedy search, or when no hotword
+/// can be written in the model's word pieces.
+#[cfg(feature = "parakeet")]
+pub fn load_parakeet(
+    model: &Path,
+    options: &ParakeetOptions,
+) -> Result<Box<dyn Transcriber>, KodiakError> {
+    Ok(Box::new(parakeet::Parakeet::load_with(model, options)?))
 }
 
 /// Threads used per recognizer: available parallelism, capped at four.
@@ -135,10 +195,20 @@ mod parakeet {
     use kodiak_core::{AUDIO_SAMPLE_RATE_HZ, KodiakError, Transcriber};
     use sherpa_onnx::{OfflineRecognizer, OfflineRecognizerConfig, OfflineTransducerModelConfig};
 
-    pub struct Parakeet(OfflineRecognizer);
+    use crate::{Decoding, ParakeetOptions, PieceTable};
+
+    pub struct Parakeet {
+        recognizer: OfflineRecognizer,
+        /// Hotwords already split into pieces, for each stream; empty for none.
+        hotwords: String,
+    }
 
     impl Parakeet {
         pub fn load(directory: &Path) -> Result<Self, KodiakError> {
+            Self::load_with(directory, &ParakeetOptions::default())
+        }
+
+        pub fn load_with(directory: &Path, options: &ParakeetOptions) -> Result<Self, KodiakError> {
             let model_file = |name: &str| -> Result<String, KodiakError> {
                 let path = directory.join(name);
                 if !path.is_file() {
@@ -160,22 +230,61 @@ mod parakeet {
             config.model_config.tokens = Some(model_file("tokens.txt")?);
             config.model_config.model_type = Some("nemo_transducer".into());
             config.model_config.num_threads = super::recognition_threads();
-            OfflineRecognizer::create(&config).map(Self).ok_or_else(|| {
+            match options.decoding {
+                Decoding::Greedy => {
+                    if !options.hotwords.is_empty() {
+                        return Err(super::unavailable(
+                            "Parakeet hotwords need beam search, not greedy search",
+                        ));
+                    }
+                }
+                Decoding::Beam { paths } => {
+                    config.decoding_method = Some("modified_beam_search".into());
+                    config.max_active_paths = i32::from(paths.max(1));
+                    config.hotwords_score = options.hotwords_score;
+                }
+            }
+            let hotwords = if options.hotwords.is_empty() {
+                String::new()
+            } else {
+                let tokens = directory.join("tokens.txt");
+                let table = std::fs::read_to_string(&tokens)
+                    .map(|text| PieceTable::from_tokens(&text))
+                    .map_err(|error| {
+                        super::unavailable(format!("read {}: {error}", tokens.display()))
+                    })?;
+                let (encoded, _skipped) = table.encode(&options.hotwords, options.hotwords_score);
+                if encoded.is_empty() {
+                    return Err(super::unavailable(
+                        "no Parakeet hotword could be written in the model's word pieces",
+                    ));
+                }
+                encoded
+            };
+            let recognizer = OfflineRecognizer::create(&config).ok_or_else(|| {
                 super::unavailable(format!(
                     "load Parakeet TDT v2 from {}: Sherpa-ONNX reports no cause; \
                      see its log output",
                     directory.display()
                 ))
+            })?;
+            Ok(Self {
+                recognizer,
+                hotwords,
             })
         }
     }
 
     impl Transcriber for Parakeet {
         fn transcribe(&mut self, audio: &[f32]) -> Result<String, KodiakError> {
-            let stream = self.0.create_stream();
+            let stream = if self.hotwords.is_empty() {
+                self.recognizer.create_stream()
+            } else {
+                self.recognizer.create_stream_with_hotwords(&self.hotwords)
+            };
             let rate = i32::try_from(AUDIO_SAMPLE_RATE_HZ).unwrap_or(16_000);
             stream.accept_waveform(rate, audio);
-            self.0.decode(&stream);
+            self.recognizer.decode(&stream);
             let result = stream
                 .get_result()
                 .ok_or_else(|| KodiakError::Asr("read Parakeet transcript".into()))?;
