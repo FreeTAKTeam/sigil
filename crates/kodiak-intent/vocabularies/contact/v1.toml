@@ -1,4 +1,4 @@
-# Kodiak contact (marker) report vocabulary, version 1, revision 3.
+# Kodiak contact (marker) report vocabulary, version 1, revision 5.
 #
 # Spoken order is free; the standard form is Description, Distance, Direction:
 # "Kodiak hostile, two vehicles, 500 meters, 3 o'clock, moving north".
@@ -22,7 +22,9 @@ version = 1
 # Revision 2 (22 November 2026): negations, fractions ("half a kilometer"),
 # "a kilometer", and "<n> degrees" as a compass bearing.
 # Revision 3 (22 November 2026): "ostile" and "style" for hostile.
-revision = 3
+# Revision 4 (19 December 2026): "ano" for unknown.
+# Revision 5 (19 December 2026): "alpha" for "half a" before a unit.
+revision = 5
 
 fillers = ["contact", "contacts", "at", "my", "our", "the", "a", "an", "of", "is", "are",
   "about", "approximately", "approx", "roughly", "around", "range", "distance", "direction",
@@ -47,6 +49,10 @@ negations = ["not", "no", "never", "don", "dont", "doesn", "didn", "isn", "aren"
 [fractions]
 half = 0.5
 quarter = 0.25
+# The Italian speaker's "half a kilometre" was heard as "Alpha Kilometre"
+# (22 November 2026, twice) and "Alpha Kilometers" (19 December 2026). Only
+# read as a fraction when a unit follows directly.
+alpha = 0.5
 
 [affiliations]
 friendly = ["friendly", "friendlies", "friend", "friends", "blue"]
@@ -55,7 +61,10 @@ friendly = ["friendly", "friendlies", "friend", "friends", "blue"]
 # "Kodiak hostile" from that speaker as "Kodiako style".
 hostile = ["hostile", "hostiles", "enemy", "enemies", "hostel", "hostels", "ostile", "style"]
 neutral = ["neutral", "neutrals"]
-unknown = ["unknown", "unidentified"]
+# The Italian speaker's "Kodiak unknown" was heard as "Kodiaka no",
+# "Kaudiyaka no" and "Kaudiaka ano". The classifier carries the trailing "a"
+# of a misheard activation word onto the next word, so these read as "ano".
+unknown = ["unknown", "unidentified", "ano"]
 suspect = ["suspect", "suspected", "suspicious"]
 
 # Spoken word -> canonical classification.

@@ -83,6 +83,23 @@ fn ordinal(word: &str) -> Option<u16> {
     Some(value)
 }
 
+/// A Roman numeral read as its number in a callsign ("Bravo VI" is how
+/// "bravo six" was transcribed). Single letters (i, v, x) are left out: a
+/// lone letter may be a misheard phonetic word and stays rejected.
+fn roman(word: &str) -> Option<u16> {
+    let value = match word {
+        "ii" => 2,
+        "iii" => 3,
+        "iv" => 4,
+        "vi" => 6,
+        "vii" => 7,
+        "viii" => 8,
+        "ix" => 9,
+        _ => return None,
+    };
+    Some(value)
+}
+
 /// A span of matched words: start, end and code index.
 type Span = (usize, usize, usize);
 
@@ -287,7 +304,7 @@ impl Parser {
     /// A callsign or reference: up to `max_value_words` words, numbers
     /// written as digits, words joined with `-` ("bravo six" → `BRAVO-6`).
     /// Words must be numbers or listed `identifier_words`; an ordinal
-    /// ("bravo sixth") is read as its number.
+    /// ("bravo sixth") or a Roman numeral ("bravo vi") is read as its number.
     fn identifier(
         &self,
         words: &[&str],
@@ -303,6 +320,7 @@ impl Parser {
                 None
             } else {
                 ordinal(word)
+                    .or_else(|| roman(word))
                     .or_else(|| number(&[word]).and_then(|(v, _)| whole(v, 0.0, 9999.0)))
                     .map(|v| v.to_string())
             };
