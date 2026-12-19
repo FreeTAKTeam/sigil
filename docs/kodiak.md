@@ -39,30 +39,30 @@ Input bounds:
 
 ## Result contract `kodiak.result.v2`
 
-Every result carries `"schema": "kodiak.result.v2"` and a `type`. Intents and rejections also record the classifier and the version of each vocabulary it used (`"vocabularies":{"contact":"1.3","mecp":"1.9","rch":"1.1"}`, omitted below).
+Every result carries `"schema": "kodiak.result.v2"` and a `type`. Intents and rejections also record the classifier and the version of each vocabulary it used (`"vocabularies":{"contact":"1.5","mecp":"1.12","rch":"1.1"}`, omitted below).
 
 ```json
 {"schema":"kodiak.result.v2","type":"chat","content":"We need more food at the camp."}
 
 {"schema":"kodiak.result.v2","type":"intent","category":"mecp","intent":"mecp.report",
  "data":{"severity":1,"code":"S02","codes":["S02"],"content":"MECP/1/S02"},
- "transcript":"Kodiak. Urgent. Need Food.","classifier":"deterministic/6"}
+ "transcript":"Kodiak. Urgent. Need Food.","classifier":"deterministic/8"}
 
 {"schema":"kodiak.result.v2","type":"intent","category":"mecp","intent":"mecp.report",
  "data":{"severity":0,"code":"P01","codes":["P01","M01"],"content":"MECP/0/P01 M01 4pax @1430",
          "parameters":{"pax":4,"timestamp":"1430"}},
- "transcript":"Kodiak mayday trapped, injured, four people, time 1430 hours.","classifier":"deterministic/6"}
+ "transcript":"Kodiak mayday trapped, injured, four people, time 1430 hours.","classifier":"deterministic/8"}
 
 {"schema":"kodiak.result.v2","type":"intent","category":"marker","intent":"contact.report",
  "data":{"affiliation":"hostile","direction_type":"relative_clock","relative_bearing_deg":180,"distance_m":300},
- "transcript":"Kodiak hostile, 300 meters, 6 o'clock.","classifier":"deterministic/6"}
+ "transcript":"Kodiak hostile, 300 meters, 6 o'clock.","classifier":"deterministic/8"}
 
 {"schema":"kodiak.result.v2","type":"intent","category":"rch","intent":"mission.users","data":{},
- "transcript":"Kodiak list users.","classifier":"deterministic/6"}
+ "transcript":"Kodiak list users.","classifier":"deterministic/8"}
 
 {"schema":"kodiak.result.v2","type":"rejected","category":"marker","reason":"cancelled",
  "detail":"the contact report is negated or cancelled by \"no\"",
- "transcript":"Kodiak hostile 300 meters 6 o'clock, no, cancel","classifier":"deterministic/6"}
+ "transcript":"Kodiak hostile 300 meters 6 o'clock, no, cancel","classifier":"deterministic/8"}
 ```
 
 - **Changes from `kodiak.result.v1`:** additions only. MECP `data` gains `codes` (every event, in spoken order; `code` stays the first one) and `parameters`; rejections gain the reasons `contradictory` and `cancelled`; results gain `vocabularies`. Version 1 documents still decode (a v1 report becomes `codes: [code]`); results are always written as version 2.
@@ -71,8 +71,8 @@ Every result carries `"schema": "kodiak.result.v2"` and a `type`. Intents and re
 - **Contact directions:** a contact report has either `direction_type: relative_clock` with `relative_bearing_deg` (12 o'clock is 0°, and half hours add 15°), or `direction_type: compass_bearing` with `bearing_deg`.
 - **Optional contact fields:** `classification`, `quantity` and `activity`.
 - **Corrections:** an intent or rejection lists every transcribed word that was read as a different vocabulary word, for example `"corrections":[{"heard":"meet","read_as":"need"}]`. The field is omitted when every word matched exactly.
-- **Confidence:** only a classifier that produces a calibrated probability reports `confidence` (for example `laya/2`). `deterministic/6` never does, and Kodiak never invents one.
-- **Misheard activation word:** a classifier may judge that a transcript without the activation word still addresses Kodiak (`IntentClassifier::addressed(transcript, wake)`, given the engine's `WakeWord`). The removed word is then listed first in `corrections`, read as the primary activation word (the first configured spelling, `kodiak` by default). `deterministic/6` accepts a first word of 4 letters or more within three edits of the primary activation word, where letters that sound alike over radio (c/k, a/o, …) count as half an edit, such as "Kardiac", "Cardiac", "Podax" or "Codeac" for "kodiak", but only when the rest of the transcript is a recognized command; otherwise the transcript stays chat. The classifier may return its classification with `Addressed`, and the engine then uses it instead of classifying again.
+- **Confidence:** only a classifier that produces a calibrated probability reports `confidence` (for example `laya/2`). `deterministic/8` never does, and Kodiak never invents one.
+- **Misheard activation word:** a classifier may judge that a transcript without the activation word still addresses Kodiak (`IntentClassifier::addressed(transcript, wake)`, given the engine's `WakeWord`). The removed word is then listed first in `corrections`, read as the primary activation word (the first configured spelling, `kodiak` by default). `deterministic/8` accepts a first word of 4 letters or more within three edits of the primary activation word, where letters that sound alike over radio (c/k, a/o, …) count as half an edit, such as "Kardiac", "Cardiac", "Podax" or "Codeac" for "kodiak", but only when the rest of the transcript is a recognized command; otherwise the transcript stays chat. When that reading is not a command and the first word ends in an "a" the activation word lacks, with five letters or more before it that pass the same test, the "a" is carried onto the next word: "Kodiaka no, half a kilometer, three thirty" (from "Kodiak unknown") is read as "ano, half a kilometer, three thirty", and `"no"` read as `"ano"` is listed after the activation word in `corrections`. An exact "Kodiak no, …" stays cancelled. The classifier may return its classification with `Addressed`, and the engine then uses it instead of classifying again.
 - **Repeated activation word:** the engine drops activation words, in any configured spelling, at the start of the command ("Kodiak Kodiak routine heading home", "Kodiak, Codiak. routine heading home"). A misheard repeat is dropped the same way when the rest is a recognized command, and listed in `corrections`: "Kodiak, Cardiac, mayday severe bleeding" is `MECP/0/M06`, not an M04 cardiac event as well.
 - **Strict decoding:** an unknown schema version, or an intent whose category doesn't match, fails to decode.
 
@@ -80,21 +80,21 @@ Every result carries `"schema": "kodiak.result.v2"` and a `type`. Intents and re
 
 The vocabulary files are in `crates/kodiak-intent/vocabularies/`, embedded at compile time and validated when loaded. Each file has a schema `version` and a content `revision`; results record them as `version.revision`. Loading fails on an unknown field, a phrase claimed by two codes, an alias repeated in one list, a word with two roles (for example a filler that is also a negation), a parameter keyword or language name that is also an event phrase, a conflict naming an unknown code, or an alias that is not lower case.
 
-- **MECP (`mecp/v1.toml`, revision 9).**
+- **MECP (`mecp/v1.toml`, revision 12).**
   - Contains the 4 severities and all 108 event codes shared by REM (`apps/mobile/src/utils/mecp.ts`) and RCH (`crates/r3akt-profile-rch/src/lib.rs`).
   - Kodiak adds only spoken phrases; it doesn't redefine any code.
   - A report needs exactly one severity word (mayday, urgent, safety, routine) and one or more events. Spoken variants heard on the radio are also accepted: "may day", "may they", "made a", "medei" and "may die" for mayday, "urgently" and "urging" for urgent, "normal" for routine.
-  - **Several events:** "mayday injured, broken leg, need water" is `MECP/0/M01 M07 S01`, in spoken order; a repeated event is sent once. The report is rejected as `ambiguous` when two event phrases cross ("need water rescue": S01 or T11), and as `contradictory` when it names events listed together under `[[conflicts]]` (need water and have water, all clear and send rescue, and so on) or two severities.
+  - **Several events:** "mayday injured, broken leg, need water" is `MECP/0/M01 M07 S01`, in spoken order; a repeated event is sent once. So both halves of a two-part label give one code: "mayday tsunami", "mayday tidal surge" and "mayday tsunami, tidal surge warning" are all `MECP/0/W06`, and "need battery power" is `S04`. The report is rejected as `ambiguous` when two event phrases cross ("need water rescue": S01 or T11), and as `contradictory` when it names events listed together under `[[conflicts]]` (need water and have water, all clear and send rescue, and so on) or two severities.
   - **Structured values** (`[parameters]`, `[languages]`), encoded in the canonical MECP order `codes pax lat,lon #ref eta @lang @hhmm ~callsign text`:
     - person count: "four people", "5 pax" → `4pax`; H07 also takes a bare number ("space for five");
     - coordinates: a pair of decimal numbers, "45.5017, -73.5673" or "forty five point five minus seventy three point two five";
     - ETA with R03: "eta twenty minutes", "eta one hour" → `20`, `60`;
     - keyword values: "callsign bravo six" → `~BRAVO-6`, "reference alpha one" → `#ALPHA-1`, "time fourteen thirty" or "1430 zulu" → `@1430`, "language french" → `@fr`, "details north gate" → free text to the end of the transmission.
   - A keyword value stops at a filler, a negation, another keyword or an event phrase, and has at most three words. A message over 200 bytes is rejected.
-  - **Callsigns and references** may contain only numbers and phonetic-alphabet words (`identifier_words`). Any other word rejects the report, so "callsign Revo Six" (a misheard "Bravo Six") is never sent as `~REVO-6`. An ordinal is read as its number ("Bravo Sixth" → `BRAVO-6`). "cosign" and "cold sign" are accepted as the callsign keyword, as Parakeet wrote it on air.
+  - **Callsigns and references** may contain only numbers and phonetic-alphabet words (`identifier_words`). Any other word rejects the report, so "callsign Revo Six" (a misheard "Bravo Six") is never sent as `~REVO-6`. An ordinal or a Roman numeral of two or more letters is read as its number ("Bravo Sixth" and "Bravo VI" → `BRAVO-6`); a single letter such as "v" is not. "cosign", "cold sign", "con sign" and "colestig in" are accepted as the callsign keyword, as Parakeet wrote it.
   - **Negations:** a negation that is not part of an event phrase cancels the report ("mayday don't need water"). "not breathing", "no water" and "cancel beacon" are events. A negation anywhere in an RCH command that takes an argument cancels it too, so "call me bravo, no, cancel that" is `cancelled`, not the nickname "bravo no cancel that".
   - B04 is left out because it exists in REM only; RCH reports it as unknown.
-- **Contact (`contact/v1.toml`, revision 3).** The standard form is Description, Distance, Direction ("hostile, 300 meters, 6 o'clock"), but the parts may come in any order.
+- **Contact (`contact/v1.toml`, revision 4).** The standard form is Description, Distance, Direction ("hostile, 300 meters, 6 o'clock"), but the parts may come in any order.
   - **Affiliation:** friendly, hostile, neutral, unknown or suspect, kept separate from the classification.
   - **Direction:** a clock position relative to the operator's heading (whole and half hours, spoken or written as `3:30` or `330`), or an absolute bearing: `bearing two seven zero`, `bearing two seventy`, `270 degrees`, or an 8-point compass direction. Absolute bearings are never turned into clock positions or the other way round.
   - **Distance:** in metres or kilometres, including "half a kilometer", "a kilometer" and "quarter of a klick", up to `max_distance_m` (100 km). Zero, negative or two different distances are rejected. "One" with a plural unit ("one meters") is rejected as `ambiguous`: on air it was "one hundred meters" with "hundred" dropped.
@@ -128,7 +128,7 @@ Multi-word and plural severity spellings ("may day", "may they", "maydays") are 
 
 **laya (21 November 2026):** `crates/kodiak-laya` puts a laya-candle typed-decision model behind `IntentClassifier`. Its second design (`laya/2`) matches the rules on the evaluation set and adds one paraphrased hub command, but no live radio case beyond `deterministic/3`, so it is off by default. The numbers and reasons are in [kodiak-laya-benchmark.md](kodiak-laya-benchmark.md).
 
-The deterministic classifier with fuzzy correction (now `deterministic/6`) is the shipped baseline. Research on 21 November 2026 found the following about "Intent-SLM":
+The deterministic classifier with fuzzy correction (now `deterministic/8`) is the shipped baseline. Research on 21 November 2026 found the following about "Intent-SLM":
 
 - **No downloadable weights.** The only matching project is `piyush9786/Intent-SLM` on GitHub. It is MIT-licensed and based on `microsoft/MiniLM-L12-H384-uncased`, which is also MIT. Its repository holds a tokenizer and configuration files, but no ONNX or safetensors weights.
 - **Wrong labels.** Its intent head is trained on the 7 SNIPS intents (music, weather and so on), so it cannot recognize R3AKT commands without retraining.
@@ -137,7 +137,7 @@ The deterministic classifier with fuzzy correction (now `deterministic/6`) is th
 Kodiak is ready for a model without depending on one:
 
 - **Replaceable classifier.** `IntentClassifier` is the replacement point. A model adapter returns the same typed intents, and must validate its parameters with the vocabulary parsers before returning an intent.
-- **Training data.** `cargo run -p kodiak-intent --example generate_dataset` writes 1,140 labelled utterances (MECP revision 9) generated from the vocabularies.
+- **Training data.** `cargo run -p kodiak-intent --example generate_dataset` writes 1,187 labelled utterances (MECP revision 12) generated from the vocabularies.
 - **Held-out evaluation.** `crates/kodiak-intent/datasets/eval.v1.jsonl` is a hand-written evaluation set of 94 utterances, including rejections, recognizer misspellings and the live NFM transcripts.
 - **Runtime choice.** For Rust inference, use the `ort` crate with `load-dynamic`. Point it at the `onnxruntime.dll` that Sherpa-ONNX already ships. Two different ONNX Runtime versions cannot load in one Windows process.
 
@@ -201,6 +201,16 @@ The 15 new distinct transcripts are also `live` cases; the two wrong distances a
 **Fourth read-through, Threat, Have/Offer and Beacon rows** (R4, 22 November, 17:42, first run with the REM telemetry encoding): 7 of 18 correct, the others rejected or chat, no wrong code. The recognizer rarely heard "have" at the start ("aid", "is", "ave", "ape", "ace"), and three printed labels failed as read ("area unsafe avoid", "have tools equipment", which was refused as contradicting S06, and "automated distress beacon active"). Revision 8 adds the printed labels and the recorded mishearings as whole phrases only: "area unsafe avoid" (X02); "looting reported", "theft reported" and "muting reported" (X05); "aid medical supplies" (H03); "have power charging" and "power charging" (H04); "have tools equipment" and "ave tools" (H06); "ape shelter" (H07); "have transport vehicle" and "ace transport" (H08); "automated distress beacon active", "automated distress beacon" and "automated distress become active" (B01); "beacon and knowledge" (B02); "cancel because i am okay" and "cancel because i am ok" (B03). With them, all 17 transcripts give the intended code; one transmission had no recognized speech. MECP reports with telemetry were 384 bytes in the outbox (496 before) and no resource transfers were needed.
 
 **Poster sample** (R4, 22 November, 18:04, 86 m from the antenna, 11 rows): 9 correct, no wrong code. Revision 8's "area unsafe avoid" passed. Revision 9 adds "tidal surge warning", "tsunami tidal surge warning" and "storm surge warning" (W06; the printed label failed on "warning") and "urging" for urgent ("Kodiak urging gas leak"). With them, all 11 give the intended code. RCH confirmed the first reports; from 18:05:33 messages of every size got no delivery proof, as in the previous run from 17:43:47. That is on the transport or hub side and is not investigated here.
+
+**Drill recognition in `deterministic/7`.** Two confirmed Parakeet transcripts, "May Day to Safe Drill" and "made a disease drill", map to "mayday this is a drill" (`MECP/0/D01`). This correction requires the whole command after the wake word. Extra words, including cancellations, follow the ordinary parser. The original transcript and the correction are both recorded.
+
+**KODIAK TEST card, Italian speaker (19 December 2026, `deterministic/8`, MECP 1.10, contact 1.4).** The 16 card phrases as phone voice notes and again over a radio link, replayed through Parakeet with `compare-wav`. With `deterministic/7`, 13 of 16 were correct in each set. The three failures were "trapped" heard as "Trap", "Bravo Six" written as "Bravo VI" (and "callsign" heard as "Colestig in" on radio), and "Kodiak unknown" run together as "Kaudiyaka no" or "Kodiaka no". MECP revision 10 adds "trap" (P01) and "colestig in" (callsign); contact revision 4 adds "ano" (unknown); `deterministic/8` reads Roman numerals in callsigns and carries a trailing "a" from a misheard activation word onto the next word. Replaying the same transcripts, all 32 clips now give the intended result. The `--preprocess` retries rescued none of the three failures and changed no passing result. One older live case changed outcome: "Kodiak Anno Alpha Kilometer Tree Thirty" ("unknown, half a kilometre, three thirty" with "half a" heard as "Alpha") is now a contact report rejected for "alpha kilometer" (`invalid_parameter`) instead of `no_intent`; nothing is sent either way.
+
+`cargo run --release --locked -p kodiak-intent --example evaluate` with `deterministic/8` gave generated 1,149/1,149 and regression chat 49/49, DDD 48/48, MECP 197/197 and RCH 7/7.
+
+**Weather section over the air (19 December 2026, MECP 1.11).** The six W codes read three times on a handheld near the receiver: at 16.6 dB and 0 dB tuner gain in the same room, then at 16.6 dB from another room about 6 m away through walls. Every transmission overloaded the receiver (+1.2 to +1.7 dBFS); lowering the gain did not prevent it at that range. 3, 4 and 5 of 6 gave the intended command, and none gave a wrong one. Misheard activation words ("Kordiac", "Cardiac", "Kodak") were read as Kodiak. The tsunami report failed every time: "tidal" was heard as "title" in four of five transcripts ("title surge", "title search", "Title Sun") and as "titan" once. MECP revision 11 adds "title surge" and "titan surge" (W06) and the two-part phrases "battery power" (S04) and "gunfire/explosions heard" (X03), where "heard" had been read as "heart". With it the tail-shortened retry of the last reading, "Kodiak made a tsunami title Surge Warning", gives `MECP/0/W06`. A fourth reading, from further away, peaked at −27 to −33 dBFS without overload: all 7 transmissions (tsunami and tidal surge read separately) gave the intended command, two of them through the tail-shortened retry after "Storm of Fortune" and "Titan Surge Warning" on the first pass. After the change, generated 1,175/1,175 and regression MECP 210/210.
+
+**Full reading script over the air (19 December 2026, MECP 1.11).** `docs/testing/kodiak-reading-script.html` is a phone page with 124 lines: every MECP code once with rotating severities, six reports with people, callsign and language, six contact reports and four chat messages. `make_reading_script.py` rebuilds it and its expected results (`kodiak-reading-script.jsonl`) from the vocabulary, checking each line with the classifier; `score_reading_script.py <run folder>` aligns a live run's transcripts with the script by text and grades each line. Two speakers read it at 16.6 dB tuner gain without overload. The Italian speaker got 49 of 124 right: 38 became chat (misheard activation word, or Parakeet returning no words for clear audio on 13 lines), 34 were rejected and 3 were wrong. A second speaker with little accent got 110 of the 123 lines they sent right, with one wrong. Both had "safety, theft" heard as "safety test" and classified as D02 "This is a test". MECP revision 12 removes bare "test" from D02 (only "this is a test" remains), makes "s" a filler ("Kodiak's safety") and adds the mishearings recorded in its header. Reclassifying the same transcripts with it gives 55 and 115 correct, and neither "theft" line is sent; no transcript changed for the worse. Contact revision 5 reads "alpha" as "half a" directly before a distance unit: the Italian speaker's "half a kilometre" was heard as "Alpha" in three recordings (22 November twice, 19 December), and line 117 and the 22 November "Kodiak Anno Alpha Kilometer Tree Thirty" now give unknown at 500 m. Of that speaker's six contact reports, two more failures remain: "hostile" heard as "host time" and "half sign" ("enemy" is accepted and may be easier to recognize), and "two hundred" heard as "twenty", which a vocabulary cannot catch. Regression MECP 224/224, DDD 50/50, generated 1,187/1,187.
 
 Regression results when MECP revision 6 was added: MECP 136/136, DDD 45/45, chat 49/49, RCH 7/7. The set has since grown to 194 MECP, 45 DDD, 49 chat and 7 RCH cases. On MECP revision 9 (22 November 2026), `cargo run --release --locked -p kodiak-intent --example evaluate` gave generated 1,140/1,140 and regression chat 49/49, DDD 45/45, MECP 194/194 and RCH 7/7; the workspace's 106 tests passed. With `deterministic/6` (23 November 2026) the same command gave the same results, and the workspace's 108 tests passed (`cargo test --workspace --features laya`).
 

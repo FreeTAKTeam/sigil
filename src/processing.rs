@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use kodiak_core::KodiakResult;
 
 use crate::bss::{self, Decoded};
-use crate::capture::{AUDIO_FRAME_LEN, Capture, CaptureEvent, Clip, FRAME_MS};
+use crate::capture::{AUDIO_FRAME_LEN, Capture, CaptureEvent, Clip, FRAME_MS, Level};
 use crate::correlation::{
     Attribution, AudioHistory, GatewayEvent, Kind, Timing, Unresolved, radio_id,
 };
@@ -34,7 +34,7 @@ struct Frame<T> {
     audio: T,
 }
 
-type VoiceFrame = Frame<(bool, [f32; AUDIO_FRAME_LEN])>;
+type VoiceFrame = Frame<(bool, [f32; AUDIO_FRAME_LEN], Option<Level>)>;
 
 pub struct Ingress {
     next: u64,
@@ -106,6 +106,18 @@ impl Ingress {
         raw: &[f32],
         at: DateTime<Utc>,
     ) {
+        self.push_measured(open, audio, raw, at, None);
+    }
+
+    /// As [`Self::push`], with the block's receiver level when known.
+    pub fn push_measured(
+        &mut self,
+        open: bool,
+        audio: &[f32; AUDIO_FRAME_LEN],
+        raw: &[f32],
+        at: DateTime<Utc>,
+        level: Option<Level>,
+    ) {
         let index = self.next;
         self.next += 1;
         if let Some(voice) = &self.voice {
@@ -114,7 +126,7 @@ impl Ingress {
                 Frame {
                     index,
                     at,
-                    audio: (open, *audio),
+                    audio: (open, *audio, level),
                 },
                 self.live,
             ));
@@ -372,7 +384,7 @@ fn capture_voice(frames: Receiver<VoiceFrame>, events: &SyncSender<Event>) {
     for Frame {
         index,
         at,
-        audio: (open, audio),
+        audio: (open, audio, level),
     } in frames
     {
         if index != next {
@@ -388,7 +400,7 @@ fn capture_voice(frames: Receiver<VoiceFrame>, events: &SyncSender<Event>) {
             capture = Capture::at_frame(index);
         }
         next = index + 1;
-        let result = match capture.push(open, &audio, at) {
+        let result = match capture.push_measured(open, &audio, at, level) {
             Some(CaptureEvent::Started(at)) => events.send(Event::VoiceStart {
                 frame: index - 1,
                 at,
@@ -915,6 +927,7 @@ mod tests {
             signal_first_frame: 0,
             signal_last_frame: 49,
             audio: vec![0.006; AUDIO_FRAME_LEN * 50],
+            signal: None,
         };
         clip.audio[..20 * AUDIO_FRAME_LEN].fill(0.08);
         assert_eq!(mask_audio(&mut clip, &masks), Some(0..20));
@@ -938,6 +951,7 @@ mod tests {
             signal_first_frame: 0,
             signal_last_frame: 39,
             audio: vec![0.0; AUDIO_FRAME_LEN * 40],
+            signal: None,
         };
         clip.audio[..20 * AUDIO_FRAME_LEN].fill(0.08);
         // One 20 ms block at RMS 0.010 after the packet, as BLACKY's tail had.
@@ -959,6 +973,7 @@ mod tests {
                 .iter()
                 .flat_map(|level| [*level; AUDIO_FRAME_LEN])
                 .collect(),
+            signal: None,
         }
     }
 
@@ -1399,6 +1414,7 @@ mod tests {
                 signal_first_frame: 0,
                 signal_last_frame: 19,
                 audio: vec![0.1; AUDIO_FRAME_LEN * 20],
+                signal: None,
             },
             20,
         ));

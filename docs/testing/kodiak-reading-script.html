@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111b26">
+<title>Kodiak reading script</title>
+<style>
+  :root { --bg: #111b26; --row-a: #1b2f3f; --row-b: #1a2636; --panel: #213649;
+    --accent: #5ce8d6; --fg: #f3f6fb; --muted: #b9e3e6; --dim: #7f97a6; --rule: #3a4d5c; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--fg); border-top: 8px solid var(--accent);
+    font: 18px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
+    padding: 10px 18px 10px; border-bottom: 1px solid var(--rule); }
+  .top { display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: .04em; }
+  .top button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 0; }
+  .bar { height: 6px; background: var(--row-b); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+  main { padding: 0 16px 45vh; max-width: 680px; margin: 0 auto; }
+  .eyebrow { margin: 34px 2px 0; font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: .05em; }
+  h2 { margin: 2px 0 4px; font-size: 46px; line-height: 1.05; font-weight: 800; letter-spacing: -.01em; }
+  .sub { margin: 0 2px 18px; font-size: 19px; color: var(--muted); }
+  .line { display: grid; grid-template-columns: 3.6em 1fr; gap: 2px 12px; width: 100%;
+    text-align: left; font: inherit; color: inherit; border: 2px solid transparent;
+    border-radius: 12px; padding: 14px 14px 12px; margin: 0 0 8px; scroll-margin-top: 80px; }
+  .line:nth-of-type(odd) { background: var(--row-a); }
+  .line:nth-of-type(even) { background: var(--row-b); }
+  .code { grid-row: span 2; font: 700 22px/1.3 ui-monospace, "Cascadia Mono", Menlo, monospace; color: var(--accent); }
+  .t { font-size: 23px; line-height: 1.3; }
+  .c { font: 13px ui-monospace, Menlo, monospace; color: var(--dim); }
+  .sev { font-weight: 700; padding: 1px 7px; border-radius: 6px; }
+  .s0 { background: #532a33; color: #ffd9df; } .s1 { background: #4a3d28; color: #ffe0a3; }
+  .s2 { background: #20433a; color: #c9f5e2; } .s3 { background: #2a3a55; color: #dbe6ff; }
+  .line.next { border-color: var(--accent); }
+  .line.done { opacity: .38; }
+  .panel { background: var(--panel); border-radius: 16px; padding: 16px 18px; margin: 22px 0 8px; }
+  .panel .eyebrow { margin: 0 0 6px; }
+  .panel ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 17px; }
+  .panel li { margin: 5px 0; }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 4px; }
+  .chips span { border-radius: 8px; padding: 8px 6px; text-align: center; font-weight: 700; font-size: 16px; }
+  footer { border-top: 1px solid var(--rule); margin-top: 26px; padding-top: 14px; color: var(--muted);
+    font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><span id="count">0 of 124 read</span>
+    <button id="reset" type="button">Start over</button></div>
+  <div class="bar"><i id="bar"></i></div>
+</header>
+<main>
+<div class="panel">
+  <p class="eyebrow">HOW TO READ</p>
+  <ul>
+    <li>One line per transmission: press PTT, wait a moment, read the line, release.</li>
+    <li>Leave 2 to 3 seconds between transmissions.</li>
+    <li>Tap a line after reading it. The next one is outlined and scrolls into view.</li>
+    <li>Speak normally. Don't repeat a line that went wrong; just go on.</li>
+    <li>Severities rotate for testing; they don't match the event.</li>
+    <li>The small grey text is the expected result. Don't read it.</li>
+  </ul>
+  <div class="chips"><span class="s0">0 Mayday</span><span class="s1">1 Urgent</span>
+    <span class="s2">2 Safety</span><span class="s3">3 Routine</span></div>
+</div>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Medical</h2><p class="sub">Injury, illness and casualty codes</p>
+<button class="line" data-n="1"><span class="code">M01</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> injury.</span><span class="c">#1 &middot; MECP/0/M01</span></button>
+<button class="line" data-n="2"><span class="code">M02</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> unconscious person.</span><span class="c">#2 &middot; MECP/1/M02</span></button>
+<button class="line" data-n="3"><span class="code">M03</span><span class="t">Kodiak, <b class="sev s2">safety,</b> breathing difficulty.</span><span class="c">#3 &middot; MECP/2/M03</span></button>
+<button class="line" data-n="4"><span class="code">M04</span><span class="t">Kodiak, <b class="sev s3">routine,</b> cardiac event.</span><span class="c">#4 &middot; MECP/3/M04</span></button>
+<button class="line" data-n="5"><span class="code">M05</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> hypothermia.</span><span class="c">#5 &middot; MECP/0/M05</span></button>
+<button class="line" data-n="6"><span class="code">M06</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> severe bleeding.</span><span class="c">#6 &middot; MECP/1/M06</span></button>
+<button class="line" data-n="7"><span class="code">M07</span><span class="t">Kodiak, <b class="sev s2">safety,</b> fracture.</span><span class="c">#7 &middot; MECP/2/M07</span></button>
+<button class="line" data-n="8"><span class="code">M08</span><span class="t">Kodiak, <b class="sev s3">routine,</b> burns.</span><span class="c">#8 &middot; MECP/3/M08</span></button>
+<button class="line" data-n="9"><span class="code">M09</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> multiple casualties.</span><span class="c">#9 &middot; MECP/0/M09</span></button>
+<button class="line" data-n="10"><span class="code">M10</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> deceased.</span><span class="c">#10 &middot; MECP/1/M10</span></button>
+<button class="line" data-n="11"><span class="code">M11</span><span class="t">Kodiak, <b class="sev s2">safety,</b> animal bite.</span><span class="c">#11 &middot; MECP/2/M11</span></button>
+<button class="line" data-n="12"><span class="code">M12</span><span class="t">Kodiak, <b class="sev s3">routine,</b> allergic reaction.</span><span class="c">#12 &middot; MECP/3/M12</span></button>
+<button class="line" data-n="13"><span class="code">M13</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> poisoning.</span><span class="c">#13 &middot; MECP/0/M13</span></button>
+<button class="line" data-n="14"><span class="code">M14</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> persons located alive.</span><span class="c">#14 &middot; MECP/1/M14</span></button>
+<button class="line" data-n="15"><span class="code">M15</span><span class="t">Kodiak, <b class="sev s2">safety,</b> area searched, no victims found.</span><span class="c">#15 &middot; MECP/2/M15</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Terrain / infrastructure</h2><p class="sub">Roads, buildings, hazards and incidents</p>
+<button class="line" data-n="16"><span class="code">T01</span><span class="t">Kodiak, <b class="sev s3">routine,</b> road blocked.</span><span class="c">#16 &middot; MECP/3/T01</span></button>
+<button class="line" data-n="17"><span class="code">T02</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> bridge out.</span><span class="c">#17 &middot; MECP/0/T02</span></button>
+<button class="line" data-n="18"><span class="code">T03</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> building collapsed.</span><span class="c">#18 &middot; MECP/1/T03</span></button>
+<button class="line" data-n="19"><span class="code">T04</span><span class="t">Kodiak, <b class="sev s2">safety,</b> flooding.</span><span class="c">#19 &middot; MECP/2/T04</span></button>
+<button class="line" data-n="20"><span class="code">T05</span><span class="t">Kodiak, <b class="sev s3">routine,</b> landslide.</span><span class="c">#20 &middot; MECP/3/T05</span></button>
+<button class="line" data-n="21"><span class="code">T06</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> power out.</span><span class="c">#21 &middot; MECP/0/T06</span></button>
+<button class="line" data-n="22"><span class="code">T07</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> fire.</span><span class="c">#22 &middot; MECP/1/T07</span></button>
+<button class="line" data-n="23"><span class="code">T08</span><span class="t">Kodiak, <b class="sev s2">safety,</b> avalanche.</span><span class="c">#23 &middot; MECP/2/T08</span></button>
+<button class="line" data-n="24"><span class="code">T09</span><span class="t">Kodiak, <b class="sev s3">routine,</b> path impassable.</span><span class="c">#24 &middot; MECP/3/T09</span></button>
+<button class="line" data-n="25"><span class="code">T10</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> shelter available.</span><span class="c">#25 &middot; MECP/0/T10</span></button>
+<button class="line" data-n="26"><span class="code">T11</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> drowning.</span><span class="c">#26 &middot; MECP/1/T11</span></button>
+<button class="line" data-n="27"><span class="code">T12</span><span class="t">Kodiak, <b class="sev s2">safety,</b> water contamination.</span><span class="c">#27 &middot; MECP/2/T12</span></button>
+<button class="line" data-n="28"><span class="code">T13</span><span class="t">Kodiak, <b class="sev s3">routine,</b> earthquake.</span><span class="c">#28 &middot; MECP/3/T13</span></button>
+<button class="line" data-n="29"><span class="code">T14</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> gas leak.</span><span class="c">#29 &middot; MECP/0/T14</span></button>
+<button class="line" data-n="30"><span class="code">T15</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> chemical spill.</span><span class="c">#30 &middot; MECP/1/T15</span></button>
+<button class="line" data-n="31"><span class="code">T16</span><span class="t">Kodiak, <b class="sev s2">safety,</b> vehicle accident.</span><span class="c">#31 &middot; MECP/2/T16</span></button>
+<button class="line" data-n="32"><span class="code">T17</span><span class="t">Kodiak, <b class="sev s3">routine,</b> vehicle fire.</span><span class="c">#32 &middot; MECP/3/T17</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Weather / environment</h2><p class="sub">Weather &amp; environment event codes</p>
+<button class="line" data-n="33"><span class="code">W01</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> storm approaching.</span><span class="c">#33 &middot; MECP/0/W01</span></button>
+<button class="line" data-n="34"><span class="code">W02</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> visibility zero.</span><span class="c">#34 &middot; MECP/1/W02</span></button>
+<button class="line" data-n="35"><span class="code">W03</span><span class="t">Kodiak, <b class="sev s2">safety,</b> extreme cold.</span><span class="c">#35 &middot; MECP/2/W03</span></button>
+<button class="line" data-n="36"><span class="code">W04</span><span class="t">Kodiak, <b class="sev s3">routine,</b> extreme heat.</span><span class="c">#36 &middot; MECP/3/W04</span></button>
+<button class="line" data-n="37"><span class="code">W05</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> air quality danger.</span><span class="c">#37 &middot; MECP/0/W05</span></button>
+<button class="line" data-n="38"><span class="code">W06</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> tsunami.</span><span class="c">#38 &middot; MECP/1/W06</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Supplies</h2><p class="sub">What you need</p>
+<button class="line" data-n="39"><span class="code">S01</span><span class="t">Kodiak, <b class="sev s2">safety,</b> need water.</span><span class="c">#39 &middot; MECP/2/S01</span></button>
+<button class="line" data-n="40"><span class="code">S02</span><span class="t">Kodiak, <b class="sev s3">routine,</b> need food.</span><span class="c">#40 &middot; MECP/3/S02</span></button>
+<button class="line" data-n="41"><span class="code">S03</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> need medication.</span><span class="c">#41 &middot; MECP/0/S03</span></button>
+<button class="line" data-n="42"><span class="code">S04</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> need battery.</span><span class="c">#42 &middot; MECP/1/S04</span></button>
+<button class="line" data-n="43"><span class="code">S05</span><span class="t">Kodiak, <b class="sev s2">safety,</b> need fuel.</span><span class="c">#43 &middot; MECP/2/S05</span></button>
+<button class="line" data-n="44"><span class="code">S06</span><span class="t">Kodiak, <b class="sev s3">routine,</b> need tools.</span><span class="c">#44 &middot; MECP/3/S06</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Position / movement</h2><p class="sub">Where you are and where you are going</p>
+<button class="line" data-n="45"><span class="code">P01</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> stranded.</span><span class="c">#45 &middot; MECP/0/P01</span></button>
+<button class="line" data-n="46"><span class="code">P02</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> evacuating toward.</span><span class="c">#46 &middot; MECP/1/P02</span></button>
+<button class="line" data-n="47"><span class="code">P03</span><span class="t">Kodiak, <b class="sev s2">safety,</b> sheltering in place.</span><span class="c">#47 &middot; MECP/2/P03</span></button>
+<button class="line" data-n="48"><span class="code">P04</span><span class="t">Kodiak, <b class="sev s3">routine,</b> en route to.</span><span class="c">#48 &middot; MECP/3/P04</span></button>
+<button class="line" data-n="49"><span class="code">P05</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> at gps coordinates forty five point five, minus seventy three point five.</span><span class="c">#49 &middot; MECP/0/P05 45.5,-73.5</span></button>
+<button class="line" data-n="50"><span class="code">P06</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> lost.</span><span class="c">#50 &middot; MECP/1/P06</span></button>
+<button class="line" data-n="51"><span class="code">P07</span><span class="t">Kodiak, <b class="sev s2">safety,</b> group separated.</span><span class="c">#51 &middot; MECP/2/P07</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Coordination</h2><p class="sub">Requests and questions</p>
+<button class="line" data-n="52"><span class="code">C01</span><span class="t">Kodiak, <b class="sev s3">routine,</b> send rescue.</span><span class="c">#52 &middot; MECP/3/C01</span></button>
+<button class="line" data-n="53"><span class="code">C02</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> need transport.</span><span class="c">#53 &middot; MECP/0/C02</span></button>
+<button class="line" data-n="54"><span class="code">C03</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> relay this message.</span><span class="c">#54 &middot; MECP/1/C03</span></button>
+<button class="line" data-n="55"><span class="code">C04</span><span class="t">Kodiak, <b class="sev s2">safety,</b> confirm received.</span><span class="c">#55 &middot; MECP/2/C04</span></button>
+<button class="line" data-n="56"><span class="code">C05</span><span class="t">Kodiak, <b class="sev s3">routine,</b> how many people.</span><span class="c">#56 &middot; MECP/3/C05</span></button>
+<button class="line" data-n="57"><span class="code">C06</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> what is status.</span><span class="c">#57 &middot; MECP/0/C06</span></button>
+<button class="line" data-n="58"><span class="code">C07</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> can you reach.</span><span class="c">#58 &middot; MECP/1/C07</span></button>
+<button class="line" data-n="59"><span class="code">C08</span><span class="t">Kodiak, <b class="sev s2">safety,</b> rendezvous at.</span><span class="c">#59 &middot; MECP/2/C08</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Response</h2><p class="sub">Answers to a report</p>
+<button class="line" data-n="60"><span class="code">R01</span><span class="t">Kodiak, <b class="sev s3">routine,</b> acknowledged.</span><span class="c">#60 &middot; MECP/3/R01</span></button>
+<button class="line" data-n="61"><span class="code">R02</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> help coming.</span><span class="c">#61 &middot; MECP/0/R02</span></button>
+<button class="line" data-n="62"><span class="code">R03</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> eta fifteen minutes.</span><span class="c">#62 &middot; MECP/1/R03 15</span></button>
+<button class="line" data-n="63"><span class="code">R04</span><span class="t">Kodiak, <b class="sev s2">safety,</b> cannot assist.</span><span class="c">#63 &middot; MECP/2/R04</span></button>
+<button class="line" data-n="64"><span class="code">R05</span><span class="t">Kodiak, <b class="sev s3">routine,</b> redirecting to.</span><span class="c">#64 &middot; MECP/3/R05</span></button>
+<button class="line" data-n="65"><span class="code">R06</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> stand by.</span><span class="c">#65 &middot; MECP/0/R06</span></button>
+<button class="line" data-n="66"><span class="code">R07</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> situation resolved.</span><span class="c">#66 &middot; MECP/1/R07</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Drill / test</h2><p class="sub">Exercises and corrections</p>
+<button class="line" data-n="67"><span class="code">D01</span><span class="t">Kodiak, <b class="sev s2">safety,</b> this is a drill.</span><span class="c">#67 &middot; MECP/2/D01</span></button>
+<button class="line" data-n="68"><span class="code">D02</span><span class="t">Kodiak, <b class="sev s3">routine,</b> this is a test.</span><span class="c">#68 &middot; MECP/3/D02</span></button>
+<button class="line" data-n="69"><span class="code">D03</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> end of drill.</span><span class="c">#69 &middot; MECP/0/D03</span></button>
+<button class="line" data-n="70"><span class="code">D04</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> ignore previous.</span><span class="c">#70 &middot; MECP/1/D04</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Life / leisure</h2><p class="sub">Everyday messages</p>
+<button class="line" data-n="71"><span class="code">L01</span><span class="t">Kodiak, <b class="sev s2">safety,</b> beer.</span><span class="c">#71 &middot; MECP/2/L01</span></button>
+<button class="line" data-n="72"><span class="code">L02</span><span class="t">Kodiak, <b class="sev s3">routine,</b> coffee.</span><span class="c">#72 &middot; MECP/3/L02</span></button>
+<button class="line" data-n="73"><span class="code">L03</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> food ready.</span><span class="c">#73 &middot; MECP/0/L03</span></button>
+<button class="line" data-n="74"><span class="code">L04</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> summit reached.</span><span class="c">#74 &middot; MECP/1/L04</span></button>
+<button class="line" data-n="75"><span class="code">L05</span><span class="t">Kodiak, <b class="sev s2">safety,</b> at camp.</span><span class="c">#75 &middot; MECP/2/L05</span></button>
+<button class="line" data-n="76"><span class="code">L06</span><span class="t">Kodiak, <b class="sev s3">routine,</b> running late.</span><span class="c">#76 &middot; MECP/3/L06</span></button>
+<button class="line" data-n="77"><span class="code">L07</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> good signal here.</span><span class="c">#77 &middot; MECP/0/L07</span></button>
+<button class="line" data-n="78"><span class="code">L08</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> photo opportunity.</span><span class="c">#78 &middot; MECP/1/L08</span></button>
+<button class="line" data-n="79"><span class="code">L09</span><span class="t">Kodiak, <b class="sev s2">safety,</b> wildlife spotted.</span><span class="c">#79 &middot; MECP/2/L09</span></button>
+<button class="line" data-n="80"><span class="code">L10</span><span class="t">Kodiak, <b class="sev s3">routine,</b> beautiful view.</span><span class="c">#80 &middot; MECP/3/L10</span></button>
+<button class="line" data-n="81"><span class="code">L11</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> trail conditions good.</span><span class="c">#81 &middot; MECP/0/L11</span></button>
+<button class="line" data-n="82"><span class="code">L12</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> trail conditions bad.</span><span class="c">#82 &middot; MECP/1/L12</span></button>
+<button class="line" data-n="83"><span class="code">L13</span><span class="t">Kodiak, <b class="sev s2">safety,</b> need a break.</span><span class="c">#83 &middot; MECP/2/L13</span></button>
+<button class="line" data-n="84"><span class="code">L14</span><span class="t">Kodiak, <b class="sev s3">routine,</b> heading home.</span><span class="c">#84 &middot; MECP/3/L14</span></button>
+<button class="line" data-n="85"><span class="code">L15</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> good morning.</span><span class="c">#85 &middot; MECP/0/L15</span></button>
+<button class="line" data-n="86"><span class="code">L16</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> good night.</span><span class="c">#86 &middot; MECP/1/L16</span></button>
+<button class="line" data-n="87"><span class="code">L17</span><span class="t">Kodiak, <b class="sev s2">safety,</b> thank you.</span><span class="c">#87 &middot; MECP/2/L17</span></button>
+<button class="line" data-n="88"><span class="code">L18</span><span class="t">Kodiak, <b class="sev s3">routine,</b> having fun.</span><span class="c">#88 &middot; MECP/3/L18</span></button>
+<button class="line" data-n="89"><span class="code">L19</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> festival.</span><span class="c">#89 &middot; MECP/0/L19</span></button>
+<button class="line" data-n="90"><span class="code">L20</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> node test.</span><span class="c">#90 &middot; MECP/1/L20</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Threat / security</h2><p class="sub">Danger and security</p>
+<button class="line" data-n="91"><span class="code">X01</span><span class="t">Kodiak, <b class="sev s2">safety,</b> dangerous person.</span><span class="c">#91 &middot; MECP/2/X01</span></button>
+<button class="line" data-n="92"><span class="code">X02</span><span class="t">Kodiak, <b class="sev s3">routine,</b> area unsafe.</span><span class="c">#92 &middot; MECP/3/X02</span></button>
+<button class="line" data-n="93"><span class="code">X03</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> gunfire.</span><span class="c">#93 &middot; MECP/0/X03</span></button>
+<button class="line" data-n="94"><span class="code">X04</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> civil unrest.</span><span class="c">#94 &middot; MECP/1/X04</span></button>
+<button class="line" data-n="95"><span class="code">X05</span><span class="t">Kodiak, <b class="sev s2">safety,</b> theft.</span><span class="c">#95 &middot; MECP/2/X05</span></button>
+<button class="line" data-n="96"><span class="code">X06</span><span class="t">Kodiak, <b class="sev s3">routine,</b> authorities.</span><span class="c">#96 &middot; MECP/3/X06</span></button>
+<button class="line" data-n="97"><span class="code">X07</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> checkpoint.</span><span class="c">#97 &middot; MECP/0/X07</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Have / offer resources</h2><p class="sub">What you can give</p>
+<button class="line" data-n="98"><span class="code">H01</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> have water available.</span><span class="c">#98 &middot; MECP/1/H01</span></button>
+<button class="line" data-n="99"><span class="code">H02</span><span class="t">Kodiak, <b class="sev s2">safety,</b> have food available.</span><span class="c">#99 &middot; MECP/2/H02</span></button>
+<button class="line" data-n="100"><span class="code">H03</span><span class="t">Kodiak, <b class="sev s3">routine,</b> have medical supplies.</span><span class="c">#100 &middot; MECP/3/H03</span></button>
+<button class="line" data-n="101"><span class="code">H04</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> have power.</span><span class="c">#101 &middot; MECP/0/H04</span></button>
+<button class="line" data-n="102"><span class="code">H05</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> have fuel.</span><span class="c">#102 &middot; MECP/1/H05</span></button>
+<button class="line" data-n="103"><span class="code">H06</span><span class="t">Kodiak, <b class="sev s2">safety,</b> have tools.</span><span class="c">#103 &middot; MECP/2/H06</span></button>
+<button class="line" data-n="104"><span class="code">H07</span><span class="t">Kodiak, <b class="sev s3">routine,</b> have shelter, space for four.</span><span class="c">#104 &middot; MECP/3/H07 4pax</span></button>
+<button class="line" data-n="105"><span class="code">H08</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> have transport.</span><span class="c">#105 &middot; MECP/0/H08</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Beacon</h2><p class="sub">Distress beacon</p>
+<button class="line" data-n="106"><span class="code">B01</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> automated distress beacon active.</span><span class="c">#106 &middot; MECP/1/B01</span></button>
+<button class="line" data-n="107"><span class="code">B02</span><span class="t">Kodiak, <b class="sev s2">safety,</b> beacon acknowledged.</span><span class="c">#107 &middot; MECP/2/B02</span></button>
+<button class="line" data-n="108"><span class="code">B03</span><span class="t">Kodiak, <b class="sev s3">routine,</b> cancel beacon.</span><span class="c">#108 &middot; MECP/3/B03</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Structured values</h2><p class="sub">People, callsign and language in one report</p>
+<button class="line" data-n="109"><span class="code">M01</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> injured, three people, callsign Bravo six.</span><span class="c">#109 &middot; MECP/0/M01 3pax ~BRAVO-6</span></button>
+<button class="line" data-n="110"><span class="code">S01</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> need water, five people, language French.</span><span class="c">#110 &middot; MECP/1/S01 5pax @fr</span></button>
+<button class="line" data-n="111"><span class="code">P04</span><span class="t">Kodiak, <b class="sev s3">routine,</b> en route to rendezvous, callsign Alpha two.</span><span class="c">#111 &middot; MECP/3/P04 C08 ~ALPHA-2</span></button>
+<button class="line" data-n="112"><span class="code">X02</span><span class="t">Kodiak, <b class="sev s2">safety,</b> area unsafe, avoid, callsign Charlie one.</span><span class="c">#112 &middot; MECP/2/X02 ~CHARLIE-1</span></button>
+<button class="line" data-n="113"><span class="code">C02</span><span class="t">Kodiak, <b class="sev s1">urgent,</b> need transport, two people, language Spanish.</span><span class="c">#113 &middot; MECP/1/C02 2pax @es</span></button>
+<button class="line" data-n="114"><span class="code">P01</span><span class="t">Kodiak, <b class="sev s0">mayday,</b> trapped, four people, building collapsed.</span><span class="c">#114 &middot; MECP/0/P01 T03 4pax</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Contact reports</h2><p class="sub">Contact: affiliation, distance and clock bearing</p>
+<button class="line" data-n="115"><span class="code">CONT</span><span class="t">Kodiak, hostile, three hundred meters, six o&#x27;clock.</span><span class="c">#115 &middot; contact.report</span></button>
+<button class="line" data-n="116"><span class="code">CONT</span><span class="t">Kodiak, friendly, two persons, one hundred meters, twelve o&#x27;clock.</span><span class="c">#116 &middot; contact.report</span></button>
+<button class="line" data-n="117"><span class="code">CONT</span><span class="t">Kodiak, unknown, half a kilometer, three o&#x27;clock.</span><span class="c">#117 &middot; contact.report</span></button>
+<button class="line" data-n="118"><span class="code">CONT</span><span class="t">Kodiak, hostile, two vehicles, five hundred meters, nine o&#x27;clock.</span><span class="c">#118 &middot; contact.report</span></button>
+<button class="line" data-n="119"><span class="code">CONT</span><span class="t">Kodiak, friendly, fifty meters, ten o&#x27;clock.</span><span class="c">#119 &middot; contact.report</span></button>
+<button class="line" data-n="120"><span class="code">CONT</span><span class="t">Kodiak, unknown, two hundred meters, four o&#x27;clock.</span><span class="c">#120 &middot; contact.report</span></button>
+</section>
+<section><p class="eyebrow">R3AKT&nbsp;&nbsp;/&nbsp;&nbsp;KODIAK READING SCRIPT</p><h2>Chat (no Kodiak)</h2><p class="sub">Plain speech, sent as chat</p>
+<button class="line" data-n="121"><span class="code">CHAT</span><span class="t">Radio check, how do you read me.</span><span class="c">#121 &middot; chat</span></button>
+<button class="line" data-n="122"><span class="code">CHAT</span><span class="t">We are leaving the car park now.</span><span class="c">#122 &middot; chat</span></button>
+<button class="line" data-n="123"><span class="code">CHAT</span><span class="t">The weather is getting worse up here.</span><span class="c">#123 &middot; chat</span></button>
+<button class="line" data-n="124"><span class="code">CHAT</span><span class="t">See you at the meeting point in ten minutes.</span><span class="c">#124 &middot; chat</span></button>
+</section>
+<footer>Expected results checked against contact 1.5, mecp 1.12, rch 1.1.</footer>
+</main>
+<script>
+  const key = "kodiak-reading-script";
+  const lines = [...document.querySelectorAll(".line")];
+  let done = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+  function render(scroll) {
+    lines.forEach(b => b.classList.toggle("done", done.has(b.dataset.n)));
+    const next = lines.find(b => !done.has(b.dataset.n));
+    lines.forEach(b => b.classList.toggle("next", b === next));
+    document.getElementById("count").textContent = done.size + " of " + lines.length + " read";
+    document.getElementById("bar").style.width = (100 * done.size / lines.length) + "%";
+    localStorage.setItem(key, JSON.stringify([...done]));
+    if (scroll && next) next.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  lines.forEach(b => b.addEventListener("click", () => {
+    done.has(b.dataset.n) ? done.delete(b.dataset.n) : done.add(b.dataset.n);
+    render(done.has(b.dataset.n));
+  }));
+  document.getElementById("reset").addEventListener("click", () => {
+    if (confirm("Clear all ticks and start over?")) { done = new Set(); render(true); }
+  });
+  render(done.size > 0);
+</script>
+</body>
+</html>

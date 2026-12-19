@@ -86,6 +86,8 @@ JSON files in `transcripts` contain the source, frequency in Hz, UTC timestamps,
 
 Gain is rounded to the nearest step the tuner supports. By default the listener measures the idle channel for roughly one second and sets the squelch 8 dB above its median level. For manual squelch, use `--monitor-power` to observe idle and active channel levels, then set `--squelch-dbfs` between them. A more negative threshold opens on weaker signals. See `listen --help` for device index and oscillator correction.
 
+**Overload.** A transmitter close to the receiver (the same room or building) saturates the RTL-SDR, and the saturated audio gives garbled transcripts ("meat food" for "need food"). Each live transcript JSON records the receiver level while the squelch was open, for example `"signal": {"peak_dbfs": 1.6, "adc_clipped_max": 0.31, "overloaded": true}`. `peak_dbfs` is the highest channel power, `adc_clipped_max` the largest share of I/Q samples at the converter's limits in any 20 ms block. A peak of +1.0 dBFS or more marks the transmission as `overloaded` and logs a warning; on air, overloaded transmissions peaked at +1.4 to +1.7 dBFS and clean ones at +0.5 dBFS or less. When it happens, lower `--gain-db` or move the transmitter further away; more gain makes it worse. At 16.6 dB, radios 75–190 m away outdoors peaked between −4 and −22 dBFS.
+
 ### Check transcription from WAV
 
 ```powershell
@@ -93,6 +95,23 @@ Gain is rounded to the nearest step the tuner supports. By default the listener 
 ```
 
 WAV mode accepts PCM or float input between 8 and 192 kHz, up to five minutes. It downmixes and resamples the file for transcription. The frequency is a label in WAV mode. Add `--config .\gateway.toml` to use that file's `[kodiak]` settings and wake words, as `listen` does.
+
+### Retry rejected and empty radio commands
+
+Add `--preprocess` to `listen`, `wav` or `gateway-wav` to retry a rejected MECP command, or a transmission with no recognized words, with the same recognizer. The first pass uses the original audio. Sigil leaves accepted commands, chat and cancellations alone. For missing or invalid parameters with an explicit severity, it first shortens a zero-filled tail to 50 ms when present. If needed, it removes a detected opening burst, trims the masked tail, suppresses stationary noise and normalizes peak level. This adds up to two recognition passes on eligible clips.
+
+Parakeet sometimes returns no words for a clear transmission: 13 of 124 lines in a scripted reading on 19 December 2026, with the same audio level as the lines it read. For an empty transcript Sigil always tries both the shortened and the cleaned audio. With no first reading to check against, it accepts a single MECP event with an explicit severity and no extra parameters, and only when the other attempt reads neither a different command nor a cancellation. Replaying that reading, this recovered 6 of the 13 lines, all correctly.
+
+Only a single MECP event with matching explicit severity and no extra parameters can replace a rejection. A conflicting command, cancellation or ambiguity on the shortened clip blocks further retries. The transcript JSON records retry results under `preprocessing` and stores the original rejection under `original_kodiak` when a retry succeeds. The saved WAV stays unchanged. The publisher receives only the selected result.
+
+Compare recordings offline with one model load. The following PowerShell example produces one JSON object per file. It also evaluates cleaning on successful clips to expose regressions. It never starts the radio or publisher.
+
+```powershell
+$files = (Get-ChildItem .\transcripts -File -Recurse -Filter *.wav).FullName
+.\target\release\r3akt-sigil.exe compare-wav --backend parakeet @files | Set-Content -Encoding utf8 comparison.jsonl
+```
+
+Each row includes `before`, `attempts.shortened` (null for a short tail), `attempts.cleaned` and `attempts.selected` (null means keep the original). WAV replay can differ from live recognition because WAV capture rounds floating-point audio to 16-bit samples.
 
 ### Use Whisper instead
 

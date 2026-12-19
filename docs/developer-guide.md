@@ -332,7 +332,7 @@ The Rust tests are hardware-free and synthesize their own signals:
 | `publisher::*` | Loopback Reticulum peer receives signed chat and telemetry from two radio identities, plus a Kodiak RCH command as field 9. A rejected Kodiak command is not sent. Identities survive a restart. |
 | `intents::*` | Contact geodesy, the position fallback, the heading rule, the event command with and without a location, the marker fields read back with `r3akt-map-core`, RCH pass-through, events with a location fit one LXMF link packet |
 | `tests/kodiak_isolation.rs` | Kodiak packages reference no Sigil, LXMF, Reticulum or SDR code |
-| `kodiak-*` packages | Result contract, wake word, shared lazy model, 94-case evaluation set, fuzzy correction, 1,140 generated utterances (MECP revision 9). See [docs/kodiak.md](kodiak.md). |
+| `kodiak-*` packages | Result contract, wake word, shared lazy model, 94-case evaluation set, fuzzy correction, 1,187 generated utterances (MECP revision 12). See [docs/kodiak.md](kodiak.md). |
 
 `scripts/package-windows.ps1 [-WhisperOnly] [-ModelPath …]` and `scripts/package-linux.sh [model]` (`WHISPER_ONLY=1` for Whisper only) build a release into a fresh `dist/r3akt-sigil-<version>-<windows|linux>-<arch>-<backend>` folder. The bundle holds the binary, the Sherpa-ONNX and ONNX Runtime libraries (Parakeet builds only), `gateway.example.toml`, `lxmf.toml`, `send_lxmf.py`, `test_send_lxmf.py`, the README, `KODIAK_EXTRACTION.md`, the four documents in `docs/` with the logo, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `crates/kodiak-laya/NOTICE` and an optional model under its own name. Each script then writes a `.zip` or `.tar.gz` archive and a `.sha256` file next to it.
 

@@ -1,4 +1,4 @@
-# Kodiak MECP voice vocabulary, version 1, revision 9.
+# Kodiak MECP voice vocabulary, version 1, revision 12.
 #
 # Codes, labels and severities follow the canonical MECP tables:
 #   REM  apps/mobile/src/utils/mecp.ts               (commit 3e1e172)
@@ -32,16 +32,33 @@
 # H06, H07, H08 and B01–B03, as whole phrases only.
 # Revision 9: "tidal surge warning", "tsunami tidal surge warning" and "storm
 # surge warning" (W06); "urging" (urgent).
+# Revision 10 (19 December 2026): "trap" (P01) and "colestig in" (callsign),
+# from the Italian speaker's KODIAK TEST recordings.
+# Revision 11 (19 December 2026): "title surge" for "tidal surge" (W06), heard
+# that way in four of five live readings, and "titan surge", heard twice; both halves of a two-part label
+# spoken together, "battery power" (S04) and "gunfire/explosions heard" (X03).
+# The halves of a label already collapse to one code ("tsunami tidal surge" is
+# W06 once); these phrases cover the halves the matcher could not join.
+# Revision 12 (19 December 2026): from two speakers reading every code over
+# the air. Bare "test" no longer means D02: both speakers' "safety, theft" was
+# heard as "safety test" and would have been sent as "This is a test"; "this is
+# a test" still is. Recurring mishearings: "no to test" (L20, "no" had
+# cancelled the report), "gas leach" (T14), "and route two/to" (P04), "needs a
+# break" (L13), "half/gave shelter" (H07), "cosine", "code sign" and "cold
+# signs" (callsign), "midday" (mayday) and "surgeon" (urgent). Filler "s",
+# so "Kodiak's safety" (Parakeet's spelling, three times) is not rejected.
 
 schema = "kodiak.vocabulary.mecp"
 version = 1
-revision = 9
+revision = 12
 
 # Words that may surround an MECP report without changing its meaning.
 fillers = ["we", "i", "a", "an", "the", "is", "are", "am", "please", "more", "some",
   "now", "here", "there", "at", "our", "my", "location", "report", "mecp", "event",
   "has", "have", "got", "been", "it", "and", "very", "badly", "need", "needed", "requires",
-  "someone", "for", "in", "needs", "also", "plus", "with"]
+  "someone", "for", "in", "needs", "also", "plus", "with",
+  # The "s" of a contraction: "Kodiak's safety", "what's status".
+  "s"]
 
 # Words that negate or cancel the report when no event phrase uses them.
 # "not breathing", "no water" and "cancel beacon" are events, so they stay
@@ -61,8 +78,11 @@ pax_units = ["people", "persons", "person", "pax"]
 eta_units = { minute = 1, minutes = 1, min = 1, mins = 1, hour = 60, hours = 60, hr = 60, hrs = 60 }
 # "callsign bravo six" -> ~BRAVO-6. "cosign" and "cold sign" are how
 # Parakeet wrote "callsign" on live NFM audio (22 November 2026); "con sign"
-# from an Italian speaker the same day.
-callsign_words = ["callsign", "call sign", "cosign", "cold sign", "con sign"]
+# from an Italian speaker the same day; "colestig in" from the same speaker
+# over a radio link (19 December 2026). "in" is a filler, so the misheard
+# keyword must include it or the value would end before it starts.
+callsign_words = ["callsign", "call sign", "cosign", "cold sign", "con sign", "colestig in",
+  "cosine", "code sign", "cold signs"]
 # "reference alpha one" -> #ALPHA-1
 reference_words = ["reference", "ref", "incident number", "ticket"]
 # "time fourteen thirty", "time 1430 hours", "1430 zulu" -> @1430
@@ -120,13 +140,15 @@ label = "Mayday"
 # the saved WAV of the same transmission, as "may they".
 # On 22 November 2026 Corvo's "mayday" was heard as "made a" twice, and an
 # Italian speaker's (voice notes) as "Medei" and "may die".
-words = ["mayday", "may day", "may they", "made a", "medei", "may die"]
+# "midday": the Italian speaker's "mayday" twice in the 19 December 2026 script reading.
+words = ["mayday", "may day", "may they", "made a", "medei", "may die", "midday"]
 
 [[severities]]
 level = 1
 label = "Urgent"
 # Corvo's "urgent" was heard as "urging" over live NFM (22 November 2026).
-words = ["urgent", "urgently", "urging"]
+# "surgeon": the Italian speaker's "urgent" twice (19 December 2026).
+words = ["urgent", "urgently", "urging", "surgeon"]
 
 [[severities]]
 level = 2
@@ -284,7 +306,7 @@ phrases = ["earthquake", "quake", "tremor"]
 [[codes]]
 code = "T14"
 label = "Gas leak"
-phrases = ["gas leak", "smell gas", "leaking gas"]
+phrases = ["gas leak", "smell gas", "leaking gas", "gas leach"]
 
 [[codes]]
 code = "T15"
@@ -330,7 +352,8 @@ phrases = ["air quality danger", "air quality", "smoke", "toxic air", "bad air"]
 [[codes]]
 code = "W06"
 label = "Tsunami / tidal surge warning"
-phrases = ["tsunami", "tsunami warning", "tidal surge", "storm surge", "tidal surge warning", "tsunami tidal surge warning", "storm surge warning"]
+phrases = ["tsunami", "tsunami warning", "tidal surge", "storm surge", "tidal surge warning", "tsunami tidal surge warning", "storm surge warning", "title surge", "title surge warning",
+  "tsunami title surge warning", "titan surge", "titan surge warning", "tsunami titan surge warning"]
 
 # Supplies
 [[codes]]
@@ -351,7 +374,8 @@ phrases = ["need medication", "medication", "medicine", "meds"]
 [[codes]]
 code = "S04"
 label = "Need battery / power"
-phrases = ["need battery", "need batteries", "battery", "batteries", "need power", "need charging", "low battery"]
+phrases = ["need battery", "need batteries", "battery", "batteries", "need power", "need charging", "low battery",
+  "battery power", "need battery power"]
 
 [[codes]]
 code = "S05"
@@ -367,7 +391,9 @@ phrases = ["need tools", "need equipment", "tools", "equipment"]
 [[codes]]
 code = "P01"
 label = "Stranded / stuck"
-phrases = ["stranded", "stuck", "trapped"]
+# "trap": Parakeet's spelling of "trapped" from an Italian speaker, clean and
+# over radio (19 December 2026). Fuzzy correction does not reach "trapped".
+phrases = ["stranded", "stuck", "trapped", "trap"]
 
 [[codes]]
 code = "P02"
@@ -384,7 +410,7 @@ code = "P04"
 label = "En route to"
 # "un route two": Corvo's "en route to" on 22 November 2026.
 phrases = ["en route", "enroute", "on route", "on the way", "on our way", "en route to", "on route to",
-  "un route", "un route to", "en route two", "un route two"]
+  "un route", "un route to", "en route two", "un route two", "and route two", "and route to"]
 
 [[codes]]
 code = "P05"
@@ -489,7 +515,8 @@ phrases = ["this is a drill", "drill"]
 [[codes]]
 code = "D02"
 label = "This is a test"
-phrases = ["this is a test", "test"]
+# Not bare "test": "theft" (X05) is heard as "test".
+phrases = ["this is a test"]
 
 [[codes]]
 code = "D03"
@@ -565,7 +592,7 @@ phrases = ["trail conditions bad", "trail bad", "trail is bad"]
 [[codes]]
 code = "L13"
 label = "Need a break"
-phrases = ["need a break", "need break"]
+phrases = ["need a break", "need break", "needs a break"]
 
 [[codes]]
 code = "L14"
@@ -600,7 +627,7 @@ phrases = ["festival", "festival here", "event here"]
 [[codes]]
 code = "L20"
 label = "Node test / ping"
-phrases = ["node test", "ping"]
+phrases = ["node test", "ping", "no to test"]
 
 # Threat / Security
 [[codes]]
@@ -616,7 +643,8 @@ phrases = ["area unsafe", "unsafe area", "avoid area", "avoid the area", "area u
 [[codes]]
 code = "X03"
 label = "Gunfire / explosions heard"
-phrases = ["gunfire", "gunshots", "shots fired", "shooting", "explosion", "explosions"]
+phrases = ["gunfire", "gunshots", "shots fired", "shooting", "explosion", "explosions",
+  "gunfire heard", "gunshots heard", "shots heard", "explosion heard", "explosions heard"]
 
 [[codes]]
 code = "X04"
@@ -672,7 +700,7 @@ phrases = ["have tools", "have equipment", "tools available", "equipment availab
 [[codes]]
 code = "H07"
 label = "Have shelter / space for [N]pax"
-phrases = ["have shelter", "have space", "space available", "shelter for", "space for", "ape shelter"]
+phrases = ["have shelter", "have space", "space available", "shelter for", "space for", "ape shelter", "half shelter", "gave shelter"]
 # Accepts an optional number of people, encoded as an Npax token.
 argument = "pax"
 

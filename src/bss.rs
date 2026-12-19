@@ -887,6 +887,7 @@ mod tests {
             signal_first_frame: mask.start,
             signal_last_frame: mask.end - 1,
             audio: vec![0.5; usize::try_from(mask.end - mask.start)? * AUDIO_FRAME_LEN],
+            signal: None,
         };
         assert!(!decoder.remove_data(&mut pure));
         assert!(pure.audio.iter().all(|sample| *sample == 0.0));
@@ -897,6 +898,7 @@ mod tests {
             signal_first_frame: 0,
             signal_last_frame: mask.end + 7,
             audio: vec![0.5; usize::try_from(mask.end + 8)? * AUDIO_FRAME_LEN],
+            signal: None,
         };
         decoder.voice_masks.clear();
         decoder.voice_masks.push_back(5..mask.end);
