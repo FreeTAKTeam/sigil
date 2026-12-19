@@ -1,0 +1,107 @@
+# Kodiak English hotwords, version 1, for Parakeet beam search.
+#
+# One phrase per line, optional boost after a colon (default: the recognizer's
+# hotwords score). Only canonical words from the kodiak-intent vocabularies
+# belong here, never a recorded mishearing such as "made a" or "hostel":
+# boosting a mishearing would make the recognizer write it more often.
+# Common words ("need", "water") are left out; the model already favours them.
+#
+# This is a starting list to measure, not a tuned one. Too many or too strong
+# hotwords pull ordinary speech towards commands, so compare chat outcomes
+# with the bench before raising boosts.
+
+# Activation word and severities
+kodiak :2.5
+mayday :2.0
+urgent
+safety
+routine
+
+# Contact reports: affiliations, units, directions
+hostile :2.0
+friendly
+neutral
+suspect
+meters
+metres
+kilometer
+kilometers
+half a kilometer
+klick
+bearing
+degrees
+o'clock
+hundred
+two hundred
+three hundred
+four hundred
+five hundred
+northeast
+northwest
+southeast
+southwest
+
+# Structured MECP values
+callsign
+call sign
+reference
+eta
+pax
+details
+
+# Phonetic alphabet (callsigns and references)
+alpha
+bravo
+charlie
+delta
+echo
+foxtrot
+golf
+hotel
+india
+juliett
+kilo
+lima
+mike
+november
+oscar
+papa
+quebec
+romeo
+sierra
+tango
+uniform
+victor
+whiskey
+xray
+yankee
+zulu
+
+# MECP events whose words are rare in ordinary speech
+unconscious
+hypothermia
+severe bleeding
+fracture
+casualties
+deceased
+anaphylaxis
+landslide
+avalanche
+impassable
+hazmat
+tsunami
+tidal surge
+rendezvous
+acknowledged
+evacuating
+stranded
+beacon
+looting
+checkpoint
+drill
+
+# RCH commands
+list users
+mission
+nickname
+checklist
