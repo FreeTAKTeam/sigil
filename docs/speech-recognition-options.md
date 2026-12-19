@@ -1,21 +1,21 @@
 # Speech recognition options for Kodiak commands
 
-Research and a first measurement, 19 December 2026. The question: is there a local model that recognizes Kodiak commands from NFM radio audio better than Parakeet TDT 0.6B v2 INT8?
+Research, a measurement on synthetic clips and one on recorded clips, 19 December 2026. The question: is there a local model that recognizes Kodiak commands from NFM radio audio better than Parakeet TDT 0.6B v2 INT8?
 
 ## Short answer
 
-No open model available today is clearly more accurate than Parakeet v2 on English for this use. The errors recorded on air (in [kodiak.md](kodiak.md)) are mostly rare command words and numbers: "Cardiac" for "Kodiak", "Alpha" for "half a", "twenty meters" for "two hundred meters". A general-purpose recognizer makes those errors because it does not know the command vocabulary. The cheapest fix is to tell it: beam search with hotwords, which Sherpa-ONNX 2.0.2 (already pinned) supports for Parakeet. The fix with the highest ceiling is fine-tuning Parakeet on radio-band audio.
+No open model available today is clearly more accurate than Parakeet v2 on English for this use. The errors recorded on air (in [kodiak.md](kodiak.md)) are mostly rare command words and numbers: "Cardiac" for "Kodiak", "Alpha" for "half a", "twenty meters" for "two hundred meters". A general-purpose recognizer makes those errors because it does not know the command vocabulary. Beam search with hotwords, which Sherpa-ONNX 2.0.2 (already pinned) supports for Parakeet, looked like the cheapest fix on synthetic clips, but on recorded clips it gained nothing: it fixed only the activation word, which the classifier already accepts, and it invented words in silent tails. It stays an experimental option in `kodiak-asr` and the bench, not recommended for Sigil yet. The fix with the highest ceiling is fine-tuning Parakeet on radio-band audio.
 
 ## Ranked shortlist
 
 | # | Option | Effort | Licence | Status |
 |---|---|---|---|---|
-| 1 | **Parakeet v2 with beam search and hotwords** | This branch: `kodiak-asr` options and the bench | Parakeet: CC-BY-4.0; Sherpa-ONNX: Apache-2.0; no new dependency | Support read in Sherpa-ONNX's source at tag v2.0.2; measured on synthetic clips only |
-| 2 | **Fine-tune Parakeet on NFM audio** | NeMo training on a GPU, then ONNX export with Sherpa-ONNX's NeMo scripts | CC-BY-4.0 allows derived models with attribution | Not tried. Fixes acoustic errors that biasing cannot ("list music" for "list users") |
-| 3 | **Second opinion on numbers and commands** | Decode a command clip twice (greedy and biased, or whisper.cpp with a GBNF grammar) and send only when both give the same intent | whisper.cpp and Whisper weights: MIT | `whisper-rs` 0.16 exposes `FullParams::set_grammar` (read in the crate source). Not measured |
-| 4 | **Keyword spotter for "Kodiak"** | Sherpa-ONNX KWS (open vocabulary, 3.3M Zipformer, GigaSpeech English), same runtime as Parakeet | Sherpa-ONNX Apache-2.0; model licence not checked | Not tried. Lower priority: biasing already recovered most missed activations below |
+| 1 | **Fine-tune Parakeet on NFM audio** | NeMo training on a GPU, then ONNX export with Sherpa-ONNX's NeMo scripts | CC-BY-4.0 allows derived models with attribution | Not tried. Fixes acoustic errors that biasing cannot ("list music" for "list users"; on recorded clips "Trap" for "trapped", "Kodiaka no" for "Kodiak unknown") |
+| 2 | **Second opinion on numbers and commands** | Decode a command clip twice (for example greedy and beam, or whisper.cpp with a GBNF grammar) and send only when both give the same intent | whisper.cpp and Whisper weights: MIT | `whisper-rs` 0.16 exposes `FullParams::set_grammar` (read in the crate source). Not measured |
+| 3 | **Parakeet v2 with beam search and hotwords** (experimental) | This branch: `kodiak-asr` options and the bench | Parakeet: CC-BY-4.0; Sherpa-ONNX: Apache-2.0; no new dependency | Helped on synthetic clips; no gain on recorded clips, and repetitions in silent tails (below). Not recommended for Sigil yet |
+| 4 | **Keyword spotter for "Kodiak"** | Sherpa-ONNX KWS (open vocabulary, 3.3M Zipformer, GigaSpeech English), same runtime as Parakeet | Sherpa-ONNX Apache-2.0; model licence not checked | Not tried. Low priority: on recorded clips the classifier already accepted every misheard activation word ("Kardiac", "Kodak") |
 
-Option 3 targets the dangerous case: a well-formed but wrong number ("two hundred" heard as "twenty") passes every parser rule and was once published as a 20 m marker. Two decodes that disagree on the distance would turn that into a rejection.
+Option 2 targets the dangerous case: a well-formed but wrong number ("two hundred" heard as "twenty") passes every parser rule and was once published as a 20 m marker. Two decodes that disagree on the distance would turn that into a rejection.
 
 ## Options not recommended now
 
@@ -60,18 +60,30 @@ What it shows, with the caveat that a synthetic voice and ffmpeg noise are not a
 - The one `wrong` in the band set is "call me Bravo too" for "call me bravo two": a nickname is free text, so the recognizer's spelling is sent as is.
 - In both sets Parakeet wrote "bearing two seven zero, two hundred meters" as "bearing 270200 meters", and the parser rejected it. Biasing did not change that; a pause or the word "distance" between bearing and range may.
 
-## Next test
+## Measurement on recorded clips
 
-Run the same comparison on recorded radio clips, which is the evidence that counts:
+32 clips of the 16-phrase Kodiak test card, read by an Italian speaker: phone voice notes, and the same notes played over a radio link, 16 kHz mono. Parakeet v2 INT8 on a Windows CPU, `bench --manifest`. The classifier was `main`'s `deterministic/7` era, without later vocabulary fixes.
 
-1. Collect the `--save-wav` clips from `transcripts/kodiak-test` whose spoken text is known (the basic card, the poster read-throughs, the live sessions) into a `clips.jsonl` with what was actually said.
-2. Run `bench --decoding greedy` and `bench --decoding beam:4 --hotwords kodiak-en --hotwords-score 1.5` (and 1.0) on it.
-3. Adopt biasing if `correct` rises while `wrong` and `false_activation` do not.
+| Decoding | Hotword score | Correct | Wrong | False activation | Rejected | Missed | WER | Median latency |
+|---|---|---|---|---|---|---|---|---|
+| greedy (today) | – | 24 | 2 | 0 | 4 | 2 | 17.7 % | 579 ms |
+| beam 4 | – | 24 | 2 | 0 | 4 | 2 | 19.0 % | 792 ms |
+| beam 4 | 1.0 | 23 | 2 | 0 | 5 | 2 | 16.4 % | 785 ms |
+| beam 4 | 1.5 | 23 | 2 | 0 | 5 | 2 | 18.1 % | 829 ms |
+
+- **No gain.** Hotwords fixed only the activation word ("Kardiac" and "Kodak" became "Kodiak"), which the classifier already accepts. They fixed none of the three real failures: "Trap" for "trapped", "Bravo VI" for "bravo six", "Kodiaka no" for "Kodiak unknown". Beam search alone returned an empty transcript on one clip.
+- **Both `wrong` results are free text**: "Northgate" against "north gate" in an MECP `details` value. The command was right. The bench now reports this as `text_differs`; these runs predate that change.
+- **Hotwords invent words in silent tails.** The radio clips end in about 2 s of exact digital silence. With hotwords, Parakeet repeated or invented words there: "…20 minutes. Kodiak routine eta." (a correct command became a rejection), "three hundred meters northwest, three hundred meters northwest", and at 1.5 "…three thirty kilo half a kilometer". With the tail trimmed to 50 ms these went away, and one clip improved to "call sign in Bravo Six". Live Sigil clips also end in silence where the BSS radio ID is masked, so they would be affected the same way.
+- **Cost:** about 200–250 ms more per clip than greedy.
+- These runs predate two bench fixes: WAVs are now scaled as Sigil scales them (divided by 32768, not 32767), and free-text differences are graded `text_differs`. Greedy re-run with both: 24 correct, 2 `text_differs`, 4 rejected, 2 missed, WER 20.7 %. The scaling alone changed some borderline words (the radio clip of "callsign Bravo Six" now reads "Colestig in", as in Sigil). The hotword runs were not repeated.
+
+Conclusion: keep greedy in Sigil. Hotwords stay an experimental `kodiak-asr` option for the bench. Any future hotword pass must first trim silence at the end of the clip, keeping about 50 ms, and be re-measured on recorded clips.
 
 ## Integration notes for Sigil
 
-Not part of this branch:
+Not part of this branch, and not recommended until recorded clips show a gain:
 
-- Add `[kodiak] decoding = "beam"`, `hotwords = "kodiak-en"` (or a path) and `hotwords_score = 1.5`, and pass them to `kodiak_asr::load_parakeet` where `src/main.rs` builds the transcriber loader. Keep greedy as the default until the recorded clips confirm the gain.
+- Trim silent tails (keep about 50 ms) before any hotword pass, including the silence where the BSS radio ID is masked. Without it, hotwords make Parakeet repeat or invent words.
+- Settings would be `[kodiak] decoding = "beam"`, `hotwords = "kodiak-en"` (or a path) and `hotwords_score`, passed to `kodiak_asr::load_parakeet` where `src/main.rs` builds the transcriber loader. Greedy stays the default.
 - A two-pass mode limits any effect on chat: decode greedily, and decode again with hotwords only when the first word sounds like the activation word. Hotwords are attached per stream (`create_stream_with_hotwords`), so one loaded model can serve both passes.
 - Grow `hotwords/kodiak-en.txt` only with canonical vocabulary words, never with recorded mishearings, and re-run the bench after every change.

@@ -21,6 +21,8 @@ cargo run --release -p kodiak-asr --features parakeet --example bench -- parakee
 
 `KODIAK_HOTWORDS_EN` (`hotwords/kodiak-en.txt`) is a first list for the Kodiak vocabularies: canonical words only, never a recorded mishearing. On synthetic clips a boost of about 1.5 helped; 2 already turned one chat message into a command, and 3 made the recognizer insert hotwords that were never said ("need water" became "Neutral"). Measure before raising it.
 
+Hotwords are experimental and not recommended for Sigil yet. On 32 recorded test-card clips (phone and radio, 19 December 2026) they gave no gain over greedy (23 correct against 24, WER 16.4–18.1 % against 17.7 %) and cost about 200–250 ms more per clip. They fixed only the activation word, which the classifier already accepts. In clips that end in silence, as radio clips do, they made Parakeet repeat or invent words ("three hundred meters northwest, three hundred meters northwest"). Trim silent tails to about 50 ms before any hotword pass.
+
 ## Benchmark on labelled clips
 
 ```bash
@@ -29,6 +31,6 @@ cargo run --release -p kodiak-asr --features parakeet --example bench -- \
   --manifest clips.jsonl --json report.json parakeet <model-dir>
 ```
 
-`clips.jsonl` holds one `{"wav": "clip.wav", "text": "what was said"}` per line, paths relative to the manifest, 16 kHz mono PCM (the WAVs `--save-wav` writes). The expected Kodiak result is the result of the reference text, so only the spoken words need labelling. Each clip is graded by what Sigil would send: `correct`, `wrong` (a different command), `false_activation` (a command from chat), `rejected` (nothing sent) or `missed` (a command sent as chat). The summary adds WER, median and 90th-percentile latency and the real-time factor. Run the same manifest with `--decoding greedy` for the current behaviour.
+`clips.jsonl` holds one `{"wav": "clip.wav", "text": "what was said"}` per line, paths relative to the manifest, 16 kHz mono PCM (the WAVs `--save-wav` writes), scaled as Sigil scales them. The expected Kodiak result is the result of the reference text, so only the spoken words need labelling. Each clip is graded by what Sigil would send: `correct`, `text_differs` (the right MECP report with different free text, such as "Northgate" for "north gate"), `wrong` (a different command), `false_activation` (a command from chat), `rejected` (nothing sent) or `missed` (a command sent as chat). The summary adds WER, median and 90th-percentile latency and the real-time factor. Run the same manifest with `--decoding greedy` for the current behaviour.
 
-The model comparison behind these options, and results on synthetic radio clips, are in [docs/speech-recognition-options.md](../../docs/speech-recognition-options.md).
+The model comparison behind these options, and results on synthetic and recorded radio clips, are in [docs/speech-recognition-options.md](../../docs/speech-recognition-options.md).

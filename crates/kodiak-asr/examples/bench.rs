@@ -26,13 +26,16 @@
 //! | Outcome | Expected | Recognized | Sent to RCH |
 //! |---|---|---|---|
 //! | `correct` | anything | the same chat, intent or rejection | as intended |
+//! | `text_differs` | an intent | the same intent but for its free text | the command, with other details |
 //! | `wrong` | an intent or a rejection | a different intent | a wrong command |
 //! | `false_activation` | chat | an intent | a command nobody gave |
 //! | `rejected` | chat or an intent | a rejection | nothing |
 //! | `missed` | an intent or a rejection | chat | the command as chat text |
 //!
 //! Intents match when their type, category, name and data are equal; chat
-//! and rejections match on type alone. WER compares lower-case words without
+//! and rejections match on type alone. `text_differs` covers MECP reports
+//! that differ only in the free descriptive text (`parameters.text` and its
+//! copy at the end of `content`), such as "Northgate" against "north gate". WER compares lower-case words without
 //! punctuation, so "200" against "two hundred" counts as errors.
 
 use std::collections::BTreeMap;
@@ -182,10 +185,14 @@ fn read_wav(path: &Path) -> Result<Option<Vec<f32>>, Error> {
     {
         return Ok(None);
     }
-    let scale = f32::from(i16::MAX);
+    // Scale as Sigil's `read_wav_native` does, by 2^(1 - bits): 16-bit
+    // samples divide by 32768, not 32767. The difference is enough to flip
+    // Parakeet on a borderline word.
+    let scale = 2_f64.powi(1 - i32::from(spec.bits_per_sample));
+    #[expect(clippy::cast_possible_truncation)]
     let samples = reader
-        .samples::<i16>()
-        .map(|s| s.map(|s| f32::from(s) / scale))
+        .samples::<i32>()
+        .map(|s| s.map(|s| (f64::from(s) * scale) as f32))
         .collect::<Result<_, _>>()?;
     Ok(Some(samples))
 }
@@ -212,9 +219,43 @@ fn comparable(result: &KodiakResult) -> Value {
     }
 }
 
+/// A comparable intent without the MECP free text: `parameters.text` and
+/// its copy, which the encoder always writes last, at the end of `content`.
+fn without_free_text(mut value: Value) -> Value {
+    let Some(data) = value.get_mut("data").and_then(Value::as_object_mut) else {
+        return value;
+    };
+    let Some(parameters) = data.get_mut("parameters").and_then(Value::as_object_mut) else {
+        return value;
+    };
+    let text = parameters.remove("text");
+    if parameters.is_empty() {
+        data.remove("parameters");
+    }
+    let Some(text) = text else {
+        return value;
+    };
+    let spoken = text
+        .as_str()
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if let Some(Value::String(content)) = data.get_mut("content")
+        && let Some(rest) = content.strip_suffix(&spoken)
+    {
+        *content = rest.trim_end().to_owned();
+    }
+    value
+}
+
 fn outcome(expected: &KodiakResult, actual: &KodiakResult) -> &'static str {
-    if comparable(expected) == comparable(actual) {
+    let (expected_value, actual_value) = (comparable(expected), comparable(actual));
+    if expected_value == actual_value {
         return "correct";
+    }
+    if without_free_text(expected_value) == without_free_text(actual_value) {
+        return "text_differs";
     }
     match (expected, actual) {
         (KodiakResult::Chat { .. }, KodiakResult::Intent { .. }) => "false_activation",
@@ -368,6 +409,21 @@ mod tests {
             "rejected"
         );
         assert_eq!(outcome(&said, &text("Cody acts hostile")), "missed");
+        let report = text("Kodiak safety road blocked, reference alpha one, details north gate.");
+        assert_eq!(
+            outcome(
+                &report,
+                &text("Kodiak safety road blocked, reference alpha one, details Northgate.")
+            ),
+            "text_differs"
+        );
+        assert_eq!(
+            outcome(
+                &report,
+                &text("Kodiak safety road blocked, reference alpha two, details Northgate.")
+            ),
+            "wrong"
+        );
         let chat = text("we need more water at the camp");
         assert_eq!(
             outcome(&chat, &text("Kodiak urgent need water")),
