@@ -19,7 +19,7 @@ flowchart LR
 
 | ID | Item | Depends on | Acceptance criteria | Effort [A] |
 |---|---|---|---|---|
-| **B0** | Confirm the board before buying | — | Seller or listing confirms a CM119B + USB-serial over USB (not the Pi UART). Otherwise choose HotSpotRadio-USB or equivalent. Decision recorded | 0.5 d |
+| **B0** | Confirm the board before buying | — | **Met by the listing (2026-12-19):** CM119B, with power and SA818 programming over USB **[L]**. Order with an external UHF low-pass filter and a 5.1 V ≥ 2 A USB-C supply. Return it if T-USB-1 fails | done |
 | **B1** | Receive-path dry run with existing tools | B0, board in hand | T-USB-1, T-AUD-1, T-RX-1 with `lsusb`/`arecord`; a SHARI recording decoded by `r3akt-sigil bss-wav`. Results file written | 1 d |
 | **B2** | `shari-diag` hardware-independent modules | — (can start now) | `sa818`, `cm1xx`, `keyer`, `dsp` with T-SW-1 to T-SW-5 and T-SW-7 passing in CI on Windows and Linux; clippy pedantic clean; no `unsafe` | 3 d |
 | **B3** | `shari-diag` Linux hardware modules | B2 | `discover`, `hid`, `audio` compile on x86-64 and aarch64 (`cargo build --target aarch64-unknown-linux-gnu`); udev rule documented | 2 d |

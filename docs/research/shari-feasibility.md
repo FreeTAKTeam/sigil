@@ -7,7 +7,7 @@
 
 | Question | Answer | Confidence |
 |---|---|---|
-| Can the board in ASIN B0BPGS755Q run on a PC without a Raspberry Pi? | **Depends on which board it is.** The genuine Kits4Hams SHARI PiHat takes power and the SA818 serial line from the Pi header: not usable on a PC without rework. The advertised specs (500 mW–1 W, CM119B, USB-C power, USB programming) match the Aursinc clone, which reportedly carries audio and serial over USB. The listing itself could not be read | Medium (60%) |
+| Can the board in ASIN B0BPGS755Q run on a PC without a Raspberry Pi? | **Probably yes.** The genuine Kits4Hams SHARI PiHat takes power and the SA818 serial line from the Pi header, but this listing is not that board. The listing describes the Aursinc-type board: it connects to "two USB ports" for "power supply, Allstar signal interaction and radio module programming", not to the header UART. Whether audio and serial work at the same time on a PC is still unknown | Medium-high (75%) |
 | Can Linux key it and read carrier without AllStarLink? | Yes, if it uses a C-Media CM1xx chip: PTT and COS are plain HID reports that Dire Wolf already drives through `hidraw` | High (85%) |
 | Can SA818 audio feed Sigil's BSS decoder? | Probably: 1,200-baud Bell 202 AFSK decodes through the SA818 with Dire Wolf when filters are bypassed and squelch is off. BSS on the SA818 has not been tested | Medium (65%) |
 | Can SA818 audio replace the RTL-SDR for voice recognition? | Probably, after level calibration | Medium (70%) |
@@ -23,6 +23,7 @@ Each finding carries one tag:
 - **[V] Verified.** Read in a primary source: schematic, datasheet, source code, the designer's documents, or Sigil's own code. The source is cited.
 - **[A] Engineering assumption.** Reasoned from verified facts; not observed.
 - **[U] Unresolved.** No reliable source found.
+- **[L] Listing claim.** Stated by the seller of the board; not verified in a schematic or on the board.
 - **[H] Requires hardware.** Only the physical board can answer it; each one maps to a test in the [test plan](../testing/shari-hardware-test-plan.md).
 
 ---
@@ -31,7 +32,18 @@ Each finding carries one tag:
 
 ### 1.1 Which board is ASIN B0BPGS755Q?
 
-- **[U]** amazon.ca and amazon.com returned HTTP 503 to every fetch, so the listing for B0BPGS755Q was never read. Nothing in this study relies on its description.
+- amazon.ca and amazon.com returned HTTP 503 to automated fetches. The listing text was supplied on 2026-12-19 and is summarised below. Seller claims are tagged **[L] Listing claim**: what the seller states, not verified in a schematic or on the board.
+- **[L]** The listing claims:
+
+  | Topic | Claim |
+  |---|---|
+  | Audio chip | "Cmedia CM119B" |
+  | Radio | "Nice RF SA818", 420–450 MHz, 500–1,000 mW, 1 W default |
+  | Connection to the Pi | "connects to two USB ports of Raspberry Pi 2/3/4/5 to realize power supply, Allstar signal interaction and radio module programming" |
+  | Power | A "newly added 5V 1–1.5A USB-C power port"; "requiring a stable 5.1–5.2 VDC"; also "draws 5V power from the Raspberry Pi" |
+  | LEDs | POWER, USB audio (blinking), COS, PTT |
+  | Software | ASL3 commands `sa818-menu` and `sa818`. The latter matches the [0x9900/SA818](https://github.com/0x9900/SA818) tool name **[A]**; it tries `/dev/serial0` then `/dev/ttyUSB0` **[V]** |
+  | Output filter | Not mentioned |
 - **[V]** "SHARI" is a design by **N8AR, Kits4Hams** ([kits4hams.com/shari-pihat](https://kits4hams.com/shari-pihat); setup guide v2.00 p.22, [PDF](https://kits4hams.com/wp-content/uploads/2024/04/SHARI-PiHat-Allstar-Node-Setup-Procedure-Version-2.00.pdf)).
 - **[V]** Several boards carry the name:
 
@@ -42,7 +54,12 @@ Each finding carries one tag:
 | **Aursinc "SHARI PiHat"** (Amazon B0BXPBRKQZ) | CM119B | Reportedly over USB, on the same USB-C as audio (see below) | "5V 1-1.5A USB-C port" | **Probably not** | [specpicks listing](https://specpicks.com/product/B0BXPBRKQZ); ASL forum threads below |
 | HotSpotRadio-USB (not SHARI-branded) | CM119B | Over USB | USB bus | No | [hotspotradios.com](https://hotspotradios.com/hotspotradio-usb) |
 
-- **[A]** B0BPGS755Q's advertised features (500 mW–1 W, CM119B, USB-C power, USB programming) match the Aursinc listing, not the Kits4Hams PiHat (CM108B, 120–300 mW, header power). It is probably the Aursinc board or a sibling. **Confirm on arrival with `lsusb` (test T-USB-1).**
+- **[A]** This is the Aursinc design (or a sibling), not the Kits4Hams PiHat. The listing's CM119B, 1 W, USB-C power and wording ("two USB ports … power supply, Allstar signal interaction and radio module programming") match the Aursinc listing. The Kits4Hams PiHat has a CM108B, 120–300 mW output, header power and the Pi UART.
+- **[A]** Programming over a Pi *USB* port means the SA818 serial line reaches the host through a USB-serial chip, not the header UART. Everything the board needs therefore arrives over USB, which is the condition for using it on a PC.
+- **[U]** Two points are unclear:
+  - "Two USB ports" fits the forum report of two USB connectors on the board, but only one cable included. Whether both functions work together is still open (§1.2).
+  - "Draws 5V power from the Raspberry Pi" may mean USB power or the header pins. The board is not plugged onto the header in USB use, so the header pins would carry nothing.
+- **Confirm on arrival** with `lsusb` (test T-USB-1).
 
 ### 1.2 Pi independence
 
@@ -57,7 +74,7 @@ Each finding carries one tag:
 
 ### 1.3 USB and power
 
-- **[V]** Aursinc: "Add a 5V 1-1.5A USB-C port" (listing). HotSpotRadio-USB is bus-powered.
+- **[V]** Aursinc: "Add a 5V 1-1.5A USB-C port" (listing). **[L]** The B0BPGS755Q listing makes the same claim, and asks for a stable 5.1–5.2 V supply; it says most AllStar node faults are power faults. HotSpotRadio-USB is bus-powered.
 - **[A]** At 1 W RF out, the SA818 draws roughly 0.5–0.7 A at 5 V (inferred from the module datasheet supply range and typical efficiency; not measured). That exceeds the 500 mA a USB 2.0 port is required to supply. Use a powered hub or a separate USB-C supply. **[H]** T-PWR-1 measures it.
 - **[H]** Whether a PC USB-A to USB-C cable carries data in both orientations, and which function appears in which (T-USB-1).
 
@@ -269,7 +286,10 @@ The diagnostic application is specified in [shari-diag.md](../design/shari-diag.
 **GO** on the design: Architecture A, the abstraction, and pre-rendered voice feedback. **CONDITIONAL GO** on buying a board, under these conditions:
 
 1. **Do not buy the genuine Kits4Hams SHARI PiHat for PC use.** It needs the Pi header for power and serial **[V]**.
-2. **Before buying B0BPGS755Q,** confirm with the seller or listing photos that it has a USB-serial chip and CM119B on the USB-C (the Aursinc design). Accept that serial and audio may need opposite cable orientations. If the listing cannot be confirmed, prefer a board designed for USB from the start, such as the **HotSpotRadio-USB** (CM119B + SA818S, bus-powered, filtered, US$106 **[V]**). It runs the same software stack.
+2. **B0BPGS755Q is acceptable to buy for bench validation.** Its listing places power, audio and SA818 programming on USB **[L]**, which was the purchase condition.
+   - Two things stay unconfirmed until it arrives: whether serial and audio work at the same time, and the output filter.
+   - Budget for an external UHF low-pass filter and a 5.1 V, ≥ 2 A USB-C supply.
+   - If audio and HID do not enumerate on a PC in any cable orientation (T-USB-1), return it. Use a board designed for USB from the start instead, such as the **HotSpotRadio-USB** (CM119B + SA818S, bus-powered, filtered, US$106 **[V]**), which runs the same software stack.
 3. **Gate 1 (bench, receive only, 1–2 days):** T-USB-*, T-SER-*, T-PTT-1 on a dummy load, T-COS-1. Failure means returning or reworking the board.
 4. **Gate 2 (Architecture B decision):** T-RX-3/4 BSS pass criterion (§4). Failure means staying with Architecture A.
 5. **Gate 3 (transmit on air):** dummy load first, then deviation and harmonic check. Users report the Aursinc clone has **no low-pass filter** and harmonics only about 45 dB down **[V, forum user reports]**. Add an external UHF low-pass filter before any on-air use, and confirm station identification and automatic-control rules for the licence (Canada: ISED RBR-4) **[U]**.
@@ -279,7 +299,7 @@ The diagnostic application is specified in [shari-diag.md](../design/shari-diag.
 | # | Finding | Tag | Confidence |
 |---|---|---|---|
 | F1 | Genuine SHARI PiHat needs the Pi header for power and SA818 serial | V | 90% |
-| F2 | B0BPGS755Q is the Aursinc-type board with USB serial and audio | A | 60% |
+| F2 | B0BPGS755Q is the Aursinc-type board with USB serial and audio | L + A | 80% |
 | F3 | PTT is CM1xx GPIO3 via a 5-byte hidraw report | V (PiXX) / H (clone) | 80% |
 | F4 | COS is VOLDN, active-low | V (ASL config used with SHARI) / H | 70% |
 | F5 | SA818 settings are write-only; the protocol is as tabulated | V | 90% |
@@ -293,7 +313,7 @@ The diagnostic application is specified in [shari-diag.md](../design/shari-diag.
 
 ### Unresolved questions
 
-- U1: The actual product behind B0BPGS755Q, and its schematic.
+- U1: The schematic of B0BPGS755Q. The listing identifies the design, but not the USB wiring or the output filter.
 - U2: The USB-serial chip, and whether serial and audio can be used at the same time.
 - U3: Whether the SA818 or the board has a hardware transmit timeout.
 - U4: Yodel's tolerance of de-emphasis twist.
