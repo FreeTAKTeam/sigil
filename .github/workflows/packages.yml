@@ -1,0 +1,138 @@
+name: Packages
+
+# Builds the release bundles and checks each archive as a user would get it.
+# Publishing a release stays a separate, manual step.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/*/Cargo.toml"
+      - "rust-toolchain.toml"
+      - "scripts/**"
+      - ".github/workflows/packages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/*/Cargo.toml"
+      - "rust-toolchain.toml"
+      - "scripts/**"
+      - ".github/workflows/packages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bundle:
+    name: Bundle (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-2022
+            artifact: sigil-windows-x64
+          - name: Linux x64
+            # The oldest hosted image, for the lowest glibc requirement.
+            os: ubuntu-22.04
+            artifact: sigil-linux-x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake clang libclang-dev espeak-ng
+
+      - name: Find libclang
+        if: runner.os == 'Windows'
+        run: echo 'LIBCLANG_PATH=C:\Program Files\LLVM\bin' >> "$GITHUB_ENV"
+
+      - name: Test
+        run: |
+          cargo test --release --locked --workspace
+          python -m unittest -v test_send_lxmf
+
+      - name: Package for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+
+      - name: Package for Linux
+        if: runner.os == 'Linux'
+        run: sh scripts/package-linux.sh
+
+      - name: Check the archive
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+          (cd dist && sha256sum -c ./*.sha256)
+          mkdir "$RUNNER_TEMP/bundle"
+          if [ "$RUNNER_OS" = Windows ]; then
+            unzip -q dist/*.zip -d "$RUNNER_TEMP/bundle"
+          else
+            tar -C "$RUNNER_TEMP/bundle" -xzf dist/*.tar.gz
+          fi
+          # The bundle must not lean on libraries left in the build folder.
+          mv target "$RUNNER_TEMP/build-output"
+          cd "$RUNNER_TEMP/bundle"
+          ls -l
+          test "$(./r3akt-sigil --version | tr -d '\r')" = "r3akt-sigil $version"
+
+      - name: Set up with the real model download
+        run: |
+          cd "$RUNNER_TEMP/bundle"
+          # Download the model; default frequency and gain; no dongle test; no
+          # hub; one radio; write the settings.
+          printf '%s\n' yes '' '' no no R4 yes | ./r3akt-sigil setup
+          test -s gateway.toml
+          test -s models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx
+
+      - name: Speak a command (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+          $voice.SetOutputToWaveFile("$env:RUNNER_TEMP\command.wav")
+          $voice.Speak('Kodiak, urgent, need food.')
+          $voice.Dispose()
+
+      - name: Speak a command (Linux)
+        if: runner.os == 'Linux'
+        run: espeak-ng -v en-us -s 140 -w "$RUNNER_TEMP/command.wav" 'Kodiak, urgent, need food.'
+
+      - name: Read the command back
+        run: |
+          cd "$RUNNER_TEMP/bundle"
+          ./r3akt-sigil wav ../command.wav --config gateway.toml --output-dir ../read-back
+          cat ../read-back/*.json
+          # A synthetic voice proves that the bundled recognizer runs, not how
+          # well it hears radios, so any recognized words pass.
+          grep -Eq '"text": *"[^"]+"' ../read-back/*.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          compression-level: 0

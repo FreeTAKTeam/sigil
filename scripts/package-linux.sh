@@ -21,7 +21,8 @@ if [ "${WHISPER_ONLY:-0}" = 1 ]; then
     cargo build --release --locked --no-default-features
 else
     backend=parakeet
-    cargo build --release --locked
+    # The executable looks for the shared libraries of the bundle in its own folder.
+    cargo rustc --release --locked --bin r3akt-sigil -- -C 'link-arg=-Wl,-rpath,$ORIGIN'
 fi
 release="${CARGO_TARGET_DIR:-target}/release"
 name="r3akt-sigil-$version-linux-$arch-$backend"
