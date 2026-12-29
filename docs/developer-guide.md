@@ -329,7 +329,7 @@ The Rust tests are hardware-free and synthesize their own signals:
 | `model::*` | An archive installs only its pinned files, a wrong or missing file installs nothing, an altered model is reported, a download over local HTTP |
 | `identity::*` | Distinct keys, lock exclusivity, restart, backup restore, corruption detection |
 | `telemetry::*` | RCH's decoder reads the REM Telemeter encoding back |
-| `publisher::*` | Loopback Reticulum peer receives signed chat and telemetry from two radio identities, plus a Kodiak RCH command as field 9. A rejected Kodiak command is not sent. Identities survive a restart. |
+| `publisher::*` | Loopback Reticulum peer receives signed chat and telemetry from two radio identities, plus a Kodiak RCH command as field 9. A rejected Kodiak command is not sent. Identities survive a restart. The peer's own proof confirms a message, and a radio proves the peer's answer. |
 | `intents::*` | Contact geodesy, the position fallback, the heading rule, the event command with and without a location, the marker fields read back with `r3akt-map-core`, RCH pass-through, events with a location fit one LXMF link packet |
 | `tests/kodiak_isolation.rs` | Kodiak packages reference no Sigil, LXMF, Reticulum or SDR code |
 | `kodiak-*` packages | Result contract, wake word, shared lazy model, 94-case evaluation set, fuzzy correction, 1,187 generated utterances (MECP revision 12). See [docs/kodiak.md](kodiak.md). |
@@ -342,8 +342,8 @@ The Rust tests are hardware-free and synthesize their own signals:
 |---|---|
 | SDR DSP and types | `jasonherald/rtl-sdr` @ `4380abf` |
 | USB driver | `rtl-sdr-rs` 0.4.3 (pure-Rust USB via `nusb`). With `--features librtlsdr`: `librtlsdr-rs` 0.3.0 (bundled libusb via `rusb`), GPL-2.0-or-later |
-| LXMF, Fabric runtime, Reticulum transport | `FreeTAKTeam/LXMF-rs` @ `008bf9e` |
-| RCH telemetry codec | `r3akt-map-core` from `FreeTAKTeam/Reticulum-Community-Hub` @ `82f72e9` |
+| LXMF, Fabric runtime, Reticulum transport | `FreeTAKTeam/LXMF-rs` @ `de0d7cf` (v0.23.0) |
+| RCH telemetry codec | `r3akt-map-core` from `FreeTAKTeam/Reticulum-Community-Hub` @ `aef7f1c` |
 | ASR (in `kodiak-asr`) | `whisper-rs` 0.16; `sherpa-onnx` 2.0.2 (optional) |
 | AFSK modem | `yodel` 0.2.0 |
 | Model download (in `setup` only) | `ureq` 2.12 with rustls, `tar`, `bzip2`, `sha2`. `ureq` and `tar` were already build dependencies of `sherpa-onnx-sys`. |

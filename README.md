@@ -183,7 +183,7 @@ In a second PowerShell window, run the receiver as usual.
 
 The publisher watches `transcripts` for completed live JSON files. If the receiver uses `--output-dir`, give the publisher the same directory with `--watch-dir`. On the first watch of a directory, the publisher skips its existing files. Subsequent runs catch up on new files created while the publisher was stopped. The outbox records each live transcript once and ignores blank transcripts and WAV imports.
 
-A chat message is the spoken text alone. Set `[rch].chat_header = true` to start it with the radio name, the captured frequency and the transmission time (UTC). The publisher sends text through the existing MeshChat-compatible route. [Fabric send handler](https://github.com/FreeTAKTeam/LXMF-rs/blob/008bf9e1cbc2b3f6859abf21f64dfdb87be8621f/crates/libs/meshchat-api/src/chat.rs)
+A chat message is the spoken text alone. Set `[rch].chat_header = true` to start it with the radio name, the captured frequency and the transmission time (UTC). The publisher sends text through the existing MeshChat-compatible route. [Fabric send handler](https://github.com/FreeTAKTeam/LXMF-rs/blob/de0d7cf767086aa4515390f24f97613db112078d/crates/libs/meshchat-api/src/chat.rs)
 
 ### Submission and recovery
 

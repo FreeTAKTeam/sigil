@@ -723,6 +723,8 @@ mod tests {
             .expect("a valid marker replica");
         assert_eq!(marker.name, "Hostile vehicle x2");
         assert_eq!(marker.symbol, "hostile");
+        // No lifetime of its own: it leaves the map after RCH's default day.
+        assert_eq!(marker.stale_ts_ms, None);
         assert_eq!(
             json!(marker.object_destination_hash),
             entry["args"]["object_destination_hash"]

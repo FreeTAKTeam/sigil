@@ -20,7 +20,7 @@ use lxmf_runtime::{
 };
 use lxmf_sdk::SendRequest;
 use rand_core::{OsRng, RngCore};
-use rns_transport::destination::{DestinationName, SingleInputDestination};
+use rns_transport::destination::{DestinationName, ProofStrategy, SingleInputDestination};
 use rns_transport::hash::AddressHash;
 use rns_transport::iface::tcp_client::TcpClient;
 use rns_transport::transport::{DeliveryReceipt, ReceiptHandler, Transport, TransportConfig};
@@ -981,7 +981,14 @@ impl<'a> Publisher<'a> {
                         DestinationName::new("lxmf", "delivery"),
                     )
                     .await;
-                let source = destination.lock().await.desc.address_hash;
+                // RCH may answer a radio over a Link of its own. Fabric proves
+                // Link data only for a destination that asks for it, and the
+                // hub repeats an answer that was not proven.
+                let source = {
+                    let mut destination = destination.lock().await;
+                    destination.set_proof_strategy(ProofStrategy::All);
+                    destination.desc.address_hash
+                };
                 (destination, source)
             },
         )?;
@@ -1119,6 +1126,7 @@ mod tests {
 
     use lxmf_core::{WireMessage, constants::FIELD_TELEMETRY, identity::Identity};
     use rand_core::OsRng;
+    use rns_transport::destination::link::LinkStatus;
     use rns_transport::identity::PrivateIdentity;
     use rns_transport::iface::tcp_server::TcpServer;
     use rns_transport::transport::ReceivedPayloadMode;
@@ -1364,54 +1372,145 @@ mod tests {
         Ok(())
     }
 
+    /// A loopback hub that answers for its `lxmf.delivery` destination with
+    /// `proofs`, and a publisher for R4 that has heard its announce.
+    struct Loopback {
+        runtime: Runtime,
+        peer: Transport,
+        target: Arc<Mutex<SingleInputDestination>>,
+        hash: AddressHash,
+        config: Config,
+        dir: tempfile::TempDir,
+    }
+
+    impl Loopback {
+        fn new(proofs: ProofStrategy) -> Result<Self> {
+            let dir = tempfile::tempdir()?;
+            let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?.to_string();
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?;
+            let (peer, target) = runtime.block_on(async {
+                let private = PrivateIdentity::new_from_rand(OsRng);
+                let transport =
+                    Transport::new(TransportConfig::new("gateway-test-peer", &private, false));
+                let (server, ready) = TcpServer::new(address.clone(), transport.iface_manager())
+                    .with_startup_result();
+                transport.add_interface(server, TcpServer::spawn).await;
+                tokio::time::timeout(Duration::from_secs(5), ready)
+                    .await??
+                    .map_err(|err| anyhow!(err))?;
+                let target = transport
+                    .add_destination(private, DestinationName::new("lxmf", "delivery"))
+                    .await;
+                target.lock().await.set_proof_strategy(proofs);
+                Ok::<_, anyhow::Error>((transport, target))
+            })?;
+            let hash = runtime.block_on(async { target.lock().await.desc.address_hash });
+            let mut config = Config::default();
+            config.identity.auto_register = true;
+            config.identity.registry_path = dir.path().join("identity");
+            config.identity.allowlist = ["R4".into()].into();
+            config.fabric.local_storage_path = dir.path().join("fabric");
+            config.fabric.tcp_clients = vec![address];
+            config.rch.enabled = true;
+            config.rch.destination_hash = hash.to_hex_string();
+            Ok(Self {
+                runtime,
+                peer,
+                target,
+                hash,
+                config,
+                dir,
+            })
+        }
+
+        fn publisher(&self) -> Result<Publisher<'_>> {
+            let publisher =
+                Publisher::open_with_passphrase(&self.config, "loopback-test-passphrase")?;
+            let deadline = Instant::now() + Duration::from_secs(8);
+            while publisher
+                .runtime
+                .block_on(publisher.transport.destination_identity(&self.hash))
+                .is_none()
+            {
+                ensure!(Instant::now() < deadline, "gateway did not discover peer");
+                self.runtime
+                    .block_on(self.peer.send_announce(&self.target, None));
+                thread::sleep(Duration::from_millis(150));
+            }
+            Ok(publisher)
+        }
+    }
+
+    fn wait_until(what: &str, mut done: impl FnMut() -> Result<bool>) -> Result<()> {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while !done()? {
+            ensure!(Instant::now() < deadline, "timed out: {what}");
+            thread::sleep(Duration::from_millis(50));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn proofs_from_the_hub_settle_a_message_and_radios_prove_its_answers() -> Result<()> {
+        // RCH runs `reticulumd`, which proves what its LXMF destination gets.
+        let hub = Loopback::new(ProofStrategy::All)?;
+        let mut publisher = hub.publisher()?;
+        let output = Output::new(hub.dir.path().join("events"), 435_995_000, false)?;
+        output.save_event(Utc::now(), "gateway", &chat("local-R4-real", Utc::now()))?;
+        let stopped = AtomicBool::new(false);
+        let record = publisher.queue.journal.join("local-R4-real.json");
+        wait_until("the hub's own proof confirms the message", || {
+            publisher.scan(output.directory(), &stopped)?;
+            let delivery: Delivery = serde_json::from_slice(&fs::read(&record)?)?;
+            ensure!(delivery.attempts == 1, "the message was sent again");
+            Ok(delivery.status == Status::TransportConfirmed)
+        })?;
+
+        // The hub answers the radio over a Link it opens itself. It repeats
+        // an answer that is not proven.
+        let proofs = ReceiptInbox::default();
+        let radio = publisher
+            .runtime
+            .block_on(async { publisher.senders["R4"].destination.lock().await.desc });
+        let link = hub.runtime.block_on(async {
+            hub.peer.set_receipt_handler(Box::new(proofs.clone())).await;
+            hub.peer.link(radio).await
+        });
+        wait_until("the hub's Link to the radio", || {
+            Ok(hub.runtime.block_on(async { link.lock().await.status() }) == LinkStatus::Active)
+        })?;
+        let answer = hub.runtime.block_on(async {
+            let packet = link
+                .lock()
+                .await
+                .data_packet(b"answer")
+                .map_err(|error| anyhow!("{error:?}"))?;
+            let hash = hex::encode(packet.hash().as_slice());
+            hub.peer
+                .send_link_packet_on_bound_iface(&link, packet)
+                .await;
+            Ok::<_, anyhow::Error>(hash)
+        })?;
+        wait_until("the radio's proof of the answer", || {
+            Ok(proofs.contains(&answer))
+        })
+    }
+
     #[test]
     fn an_arrived_proof_confirms_on_the_next_pass_without_redispatch() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?.to_string();
-        let peer_runtime = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()?;
-        let (peer, mut inbox, target) = peer_runtime.block_on(async {
-            let private = PrivateIdentity::new_from_rand(OsRng);
-            let transport =
-                Transport::new(TransportConfig::new("gateway-test-peer", &private, false));
-            let (server, ready) =
-                TcpServer::new(address.clone(), transport.iface_manager()).with_startup_result();
-            transport.add_interface(server, TcpServer::spawn).await;
-            tokio::time::timeout(Duration::from_secs(5), ready)
-                .await??
-                .map_err(|err| anyhow!(err))?;
-            let inbox = transport.received_data_events();
-            let target = transport
-                .add_destination(private, DestinationName::new("lxmf", "delivery"))
-                .await;
-            Ok::<_, anyhow::Error>((transport, inbox, target))
-        })?;
-        let hash = peer_runtime.block_on(async { target.lock().await.desc.address_hash });
-        let mut config = Config::default();
-        config.identity.auto_register = true;
-        config.identity.registry_path = dir.path().join("identity");
-        config.identity.allowlist = ["R4".into()].into();
-        config.fabric.local_storage_path = dir.path().join("fabric");
-        config.fabric.tcp_clients = vec![address];
-        config.rch.enabled = true;
-        config.rch.destination_hash = hash.to_hex_string();
-        let mut publisher = Publisher::open_with_passphrase(&config, "loopback-test-passphrase")?;
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while publisher
-            .runtime
-            .block_on(publisher.transport.destination_identity(&hash))
-            .is_none()
-        {
-            ensure!(Instant::now() < deadline, "gateway did not discover peer");
-            peer_runtime.block_on(peer.send_announce(&target, None));
-            thread::sleep(Duration::from_millis(150));
-        }
-        let output = Output::new(dir.path().join("events"), 435_995_000, false)?;
+        // This hub proves nothing, so only the proof below can settle it.
+        let hub = Loopback::new(ProofStrategy::None)?;
+        let mut inbox = hub.peer.received_data_events();
+        let mut publisher = hub.publisher()?;
+        let output = Output::new(hub.dir.path().join("events"), 435_995_000, false)?;
         output.save_event(Utc::now(), "gateway", &chat("local-R4-proof", Utc::now()))?;
         let stopped = AtomicBool::new(false);
-        let mut next_message =
-            |wait| peer_runtime.block_on(async { tokio::time::timeout(wait, inbox.recv()).await });
+        let mut next_message = |wait| {
+            hub.runtime
+                .block_on(async { tokio::time::timeout(wait, inbox.recv()).await })
+        };
         let record = publisher.queue.journal.join("local-R4-proof.json");
         let read = || -> Result<Delivery> { Ok(serde_json::from_slice(&fs::read(&record)?)?) };
 
