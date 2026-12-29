@@ -192,7 +192,7 @@ Leading IDs (BSS sent on PTT press) are deliberately not used.
 `main.rs` builds one `kodiak_core::Engine` per process. It combines the `DeterministicClassifier` (or, in a build with `--features laya` and `[kodiak].classifier = "laya"`, the `LayaClassifier` in hybrid mode) with a `kodiak-asr` recognizer that loads on the first clip, and the ASR worker calls `Engine::process_audio` for each clip. A failed load is retried on a later clip, at most every 30 s (`ASR_RETRY_INTERVAL`); until then each clip fails with the load error. The activation word and its spellings come from `[kodiak].wake_words`.
 
 - **Whisper.** CPU only, greedy decoding, English, `no_context`, blank and non-speech tokens suppressed.
-- **Parakeet.** Sherpa-ONNX `nemo_transducer`. The model directory needs `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`.
+- **Parakeet.** Sherpa-ONNX `nemo_transducer`. The model directory needs `encoder.int8.onnx`, `encoder.int8.weights`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`. In an archive downloaded before 25 December 2026 the encoder holds its own weights and there is no `encoder.int8.weights`; both forms load.
 - Both backends use up to 4 threads and collapse whitespace in the output.
 - **Result types.** When the first word is not the activation word "Kodiak" (or a misheard form of it before a recognized command), the result is chat. With it, the result is an MECP report, a contact report, an RCH command or a structured rejection. See [docs/kodiak.md](kodiak.md) for the contract, the vocabularies and the limitations.
 
@@ -326,7 +326,7 @@ The Rust tests are hardware-free and synthesize their own signals:
 | `correlation::*` | Trailing-only attribution, ambiguity, gaps, ID sanitizing |
 | `processing::*` | Carrier-tail masking. Telemetry is not blocked by slow ASR, and the trailing ID is attributed end to end. |
 | `setup::*` | A first setup writes settings that `Config::load` accepts, a local-only setup, answers that are not valid are asked again, a second setup keeps unasked settings and comments, nothing is written without the final yes |
-| `model::*` | An archive installs only its pinned files, a wrong or missing file installs nothing, an altered model is reported, a download over local HTTP |
+| `model::*` | An archive installs only its pinned files, a wrong or missing file installs nothing, an altered model is reported, a model from an earlier archive still counts as intact, a download over local HTTP |
 | `identity::*` | Distinct keys, lock exclusivity, restart, backup restore, corruption detection |
 | `telemetry::*` | RCH's decoder reads the REM Telemeter encoding back |
 | `publisher::*` | Loopback Reticulum peer receives signed chat and telemetry from two radio identities, plus a Kodiak RCH command as field 9. A rejected Kodiak command is not sent. Identities survive a restart. The peer's own proof confirms a message, and a radio proves the peer's answer. |
@@ -334,7 +334,7 @@ The Rust tests are hardware-free and synthesize their own signals:
 | `tests/kodiak_isolation.rs` | Kodiak packages reference no Sigil, LXMF, Reticulum or SDR code |
 | `kodiak-*` packages | Result contract, wake word, shared lazy model, 94-case evaluation set, fuzzy correction, 1,187 generated utterances (MECP revision 12). See [docs/kodiak.md](kodiak.md). |
 
-`scripts/package-windows.ps1 [-WhisperOnly] [-ModelPath …]` and `scripts/package-linux.sh [model]` (`WHISPER_ONLY=1` for Whisper only) build a release into a fresh `dist/r3akt-sigil-<version>-<windows|linux>-<arch>-<backend>` folder. The bundle holds the binary, the Sherpa-ONNX and ONNX Runtime libraries (Parakeet builds only), `gateway.example.toml`, `lxmf.toml`, `send_lxmf.py`, `test_send_lxmf.py`, the README, `KODIAK_EXTRACTION.md`, the four documents in `docs/` with the logo, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `crates/kodiak-laya/NOTICE` and an optional model under its own name. Each script then writes a `.zip` or `.tar.gz` archive and a `.sha256` file next to it.
+`scripts/package-windows.ps1 [-WhisperOnly] [-ModelPath …]` and `scripts/package-linux.sh [model]` (`WHISPER_ONLY=1` for Whisper only) build a release into a fresh `dist/r3akt-sigil-<version>-<windows|linux>-<arch>-<backend>` folder. The bundle holds the binary, the Sherpa-ONNX and ONNX Runtime libraries (Parakeet builds only), `gateway.example.toml`, `lxmf.toml`, `send_lxmf.py`, `test_send_lxmf.py`, the README, `KODIAK_EXTRACTION.md`, the four documents in `docs/` with the logo, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `crates/kodiak-laya/NOTICE` and an optional model under its own name. Each script then writes a `.zip` or `.tar.gz` archive and a `.sha256` file next to it. `.github/workflows/packages.yml` runs the tests and both scripts on GitHub when the version, a dependency or the packaging changes, then checks each archive on its own: checksum, version, `setup` with the real model download, and one synthesized voice command.
 
 ## Pinned external dependencies
 

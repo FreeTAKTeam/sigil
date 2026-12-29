@@ -13,7 +13,7 @@ See the [BSS radio compatibility matrix](docs/bss-radio-compatibility.md) for ve
 Run `setup` from the folder that holds the executable. It asks a few questions and does the first installation:
 
 ```powershell
-.3akt-sigil.exe setup
+.\r3akt-sigil.exe setup
 ```
 
 1. **Speech model.** It looks for the model and, if you agree, downloads it from its publisher (482 MB for Parakeet). Each file is checked against a SHA-256 fixed in the executable before it is installed. A model that is already there is checked and never replaced.
@@ -66,7 +66,7 @@ The [gateway architecture](docs/architecture.md) covers event correlation, recov
 
 ## Run on Windows
 
-Run these commands from the project directory. Speech is recognized offline with NVIDIA Parakeet TDT v2 (English, 0.6B parameters, INT8) through Sherpa-ONNX. `setup` downloads the model; to install it by hand, extract it to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`, which contains `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`, or pass its directory with `--model`. [Sherpa-ONNX model download](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2) · [NVIDIA Parakeet TDT v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
+Run these commands from the project directory. Speech is recognized offline with NVIDIA Parakeet TDT v2 (English, 0.6B parameters, INT8) through Sherpa-ONNX. `setup` downloads the model; to install it by hand, extract it to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`, which contains `encoder.int8.onnx`, `encoder.int8.weights`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`, or pass its directory with `--model`. [Sherpa-ONNX model download](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2) · [NVIDIA Parakeet TDT v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
 
 The release executable uses the x64 Visual C++ v14 runtime. [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 
@@ -143,9 +143,9 @@ The radio path uses the CPU-only [SDR-RS DSP crates](https://github.com/jasonher
 .\scripts\package-windows.ps1 -WhisperOnly -ModelPath .\models\ggml-base.en.bin
 ```
 
-The Windows package includes the native executable, runtime DLLs for its selected backend, configuration example, and instructions. From the extracted bundle, run `.\r3akt-sigil.exe` in place of `.\target\release\r3akt-sigil.exe`. Use `-ModelPath` to include a local Parakeet model directory or Whisper model. On Linux x64 or ARM64, install a C/C++ toolchain, CMake, Clang and libclang, then run `sh scripts/package-linux.sh`, optionally with a Parakeet model directory or Whisper model file. The Linux Parakeet bundle carries the Sherpa-ONNX and ONNX Runtime shared libraries; run it with `LD_LIBRARY_PATH` set to the bundle directory if they are not found. `WHISPER_ONLY=1` builds a Whisper-only bundle. The Linux Parakeet bundle has not been tested on Linux yet. The embedded mode runs within the executable.
+The Windows package includes the native executable, runtime DLLs for its selected backend, configuration example, and instructions. From the extracted bundle, run `.\r3akt-sigil.exe` in place of `.\target\release\r3akt-sigil.exe`. Use `-ModelPath` to include a local Parakeet model directory or Whisper model. On Linux x64 or ARM64, install a C/C++ toolchain, CMake, Clang and libclang, then run `sh scripts/package-linux.sh`, optionally with a Parakeet model directory or Whisper model file. The Linux Parakeet bundle carries the Sherpa-ONNX and ONNX Runtime shared libraries and finds them next to the executable. It needs the glibc of the system that built it or a newer one. `WHISPER_ONLY=1` builds a Whisper-only bundle. The embedded mode runs within the executable.
 
-Each script writes `dist/r3akt-sigil-<version>-<os>-<arch>-<backend>`, its `.zip` or `.tar.gz` archive, and a `.sha256` checksum file next to the archive. A bundled model keeps its own file or directory name. The executable looks for `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8` or `models/ggml-base.en.bin` by default; pass `--model` for any other name. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the licences of the native libraries and models.
+Each script writes `dist/r3akt-sigil-<version>-<os>-<arch>-<backend>`, its `.zip` or `.tar.gz` archive, and a `.sha256` checksum file next to the archive. GitHub builds both x64 bundles with these scripts, installs the speech model in each with `setup` and reads a spoken command back ([workflow](.github/workflows/packages.yml)). A bundled model keeps its own file or directory name. The executable looks for `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8` or `models/ggml-base.en.bin` by default; pass `--model` for any other name. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the licences of the native libraries and models.
 
 Linux requires USB access for the account running the gateway. The [librtlsdr-rs](https://github.com/jasonherald/librtlsdr-rs) 0.3.0 README gives this udev rule for dongles with the Realtek USB IDs `0bda:2838` and `0bda:2832`, and a blacklist for the kernel's DVB driver if it binds to the dongle:
 

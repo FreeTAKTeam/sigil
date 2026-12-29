@@ -3,7 +3,7 @@
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, ensure};
@@ -17,28 +17,58 @@ pub struct Release {
     /// Size of the download, used when the server does not state it.
     pub download_bytes: u64,
     layout: Layout,
+    /// File sets the publisher offered before at the same address. A model
+    /// installed from one still counts as intact.
+    earlier: &'static [&'static Files],
 }
 
+/// Files of a model directory, by name and SHA-256.
+type Files = [(&'static str, &'static str)];
+
 enum Layout {
-    /// A `.tar.bz2` archive. These files from it, by name and SHA-256, form
-    /// the model directory.
+    /// A `.tar.bz2` archive. These files from it form the model directory.
     #[cfg_attr(
         not(feature = "parakeet"),
         allow(dead_code, reason = "only the Parakeet release is an archive")
     )]
-    Archive(&'static [(&'static str, &'static str)]),
+    Archive(&'static Files),
     /// The download is the model file itself, with this SHA-256.
     File(&'static str),
 }
 
-/// The four files `kodiak-asr` loads, as extracted on 20 November 2026.
+/// The files `kodiak-asr` loads, as extracted on 29 December 2026. On
+/// 25 December 2026 the publisher replaced the archive: the encoder's weights
+/// moved to a file of their own, and the other three files stayed the same.
 #[cfg(feature = "parakeet")]
 pub const PARAKEET: Release = Release {
     name: "NVIDIA Parakeet TDT 0.6B v2 (INT8)",
     licence: "CC-BY-4.0",
     url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
-    download_bytes: 482_440_461,
+    download_bytes: 482_423_982,
     layout: Layout::Archive(&[
+        (
+            "encoder.int8.weights",
+            "b6678f0e972a038eb45f0f891c3a6be4a810131570e1d4b4702112a7b5aacfbb",
+        ),
+        (
+            "encoder.int8.onnx",
+            "742e2e690c0e3c4196a7563c78152828e6c11a8c91f8c9152844ea8541355837",
+        ),
+        (
+            "decoder.int8.onnx",
+            "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
+        ),
+        (
+            "joiner.int8.onnx",
+            "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428",
+        ),
+        (
+            "tokens.txt",
+            "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
+        ),
+    ]),
+    // As extracted on 20 November 2026, with the weights inside the encoder.
+    earlier: &[&[
         (
             "encoder.int8.onnx",
             "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b",
@@ -55,7 +85,7 @@ pub const PARAKEET: Release = Release {
             "tokens.txt",
             "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
         ),
-    ]),
+    ]],
 };
 
 pub const WHISPER_BASE_EN: Release = Release {
@@ -64,6 +94,7 @@ pub const WHISPER_BASE_EN: Release = Release {
     url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin",
     download_bytes: 147_964_211,
     layout: Layout::File("a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002"),
+    earlier: &[],
 };
 
 /// What is at a model path, compared with the pinned release.
@@ -81,29 +112,18 @@ impl Release {
     }
 
     pub fn check(&self, path: &Path) -> Result<State> {
-        let files = match self.layout {
-            Layout::Archive(files) => files
-                .iter()
-                .map(|(name, hash)| (path.join(name), *hash))
-                .collect(),
-            Layout::File(hash) => vec![(path.to_owned(), hash)],
+        let current = match self.layout {
+            Layout::Archive(files) => compare(in_directory(path, files))?,
+            Layout::File(hash) => compare(vec![(path.to_owned(), hash)])?,
         };
-        if !files.iter().any(|(file, _)| file.exists()) {
-            return Ok(State::Missing);
-        }
-        for (file, expected) in files {
-            if !file.exists() {
-                return Ok(State::Different(format!("{} is missing", file.display())));
-            }
-            let source = File::open(&file).with_context(|| format!("read {}", file.display()))?;
-            if copy_hashed(source, io::sink())? != expected {
-                return Ok(State::Different(format!(
-                    "{} is not the pinned file",
-                    file.display()
-                )));
+        if matches!(current, State::Different(_)) {
+            for files in self.earlier {
+                if compare(in_directory(path, files))? == State::Verified {
+                    return Ok(State::Verified);
+                }
             }
         }
-        Ok(State::Verified)
+        Ok(current)
     }
 
     /// Downloads the release to `path`. `report` receives the bytes read so
@@ -181,6 +201,34 @@ impl Release {
     }
 }
 
+/// The paths of `files` in `directory`, with their SHA-256 values.
+fn in_directory(directory: &Path, files: &Files) -> Vec<(PathBuf, &'static str)> {
+    files
+        .iter()
+        .map(|(name, hash)| (directory.join(name), *hash))
+        .collect()
+}
+
+/// Compares files with their pinned SHA-256 values.
+fn compare(files: Vec<(PathBuf, &'static str)>) -> Result<State> {
+    if !files.iter().any(|(file, _)| file.exists()) {
+        return Ok(State::Missing);
+    }
+    for (file, expected) in files {
+        if !file.exists() {
+            return Ok(State::Different(format!("{} is missing", file.display())));
+        }
+        let source = File::open(&file).with_context(|| format!("read {}", file.display()))?;
+        if copy_hashed(source, io::sink())? != expected {
+            return Ok(State::Different(format!(
+                "{} is not the pinned file",
+                file.display()
+            )));
+        }
+    }
+    Ok(State::Verified)
+}
+
 /// Copies `source` to `sink` and returns the SHA-256 of what passed, in hex.
 fn copy_hashed(mut source: impl Read, mut sink: impl Write) -> Result<String> {
     let mut hasher = Sha256::new();
@@ -231,6 +279,7 @@ mod tests {
             url: "",
             download_bytes: 0,
             layout: Layout::Archive(files),
+            earlier: &[],
         }
     }
 
@@ -295,6 +344,31 @@ mod tests {
     }
 
     #[test]
+    fn a_model_from_an_earlier_archive_is_still_intact() {
+        let earlier: &'static Files = Box::leak(Box::new([(
+            "encoder.onnx",
+            pinned(b"encoder with weights"),
+        )]));
+        let release = Release {
+            earlier: Box::leak(Box::new([earlier])),
+            ..archive_release(Box::leak(Box::new([
+                ("encoder.weights", pinned(b"weights")),
+                ("encoder.onnx", pinned(b"encoder")),
+            ])))
+        };
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("encoder.onnx"), b"encoder with weights").unwrap();
+        assert_eq!(release.check(root.path()).unwrap(), State::Verified);
+
+        // The new encoder without its weights is not a complete model.
+        fs::write(root.path().join("encoder.onnx"), b"encoder").unwrap();
+        let State::Different(missing) = release.check(root.path()).unwrap() else {
+            panic!("a model without its weights is not verified");
+        };
+        assert!(missing.contains("encoder.weights"), "{missing}");
+    }
+
+    #[test]
     fn an_altered_model_is_reported_as_different() {
         let files: &'static [_] = Box::leak(Box::new([
             ("encoder.onnx", pinned(b"encoder")),
@@ -340,6 +414,7 @@ mod tests {
             url: Box::leak(format!("http://{address}/model.bin").into_boxed_str()),
             download_bytes: 0,
             layout: Layout::File(pinned(BODY)),
+            earlier: &[],
         };
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("model.bin");

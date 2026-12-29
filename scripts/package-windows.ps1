@@ -39,7 +39,8 @@ try {
     $archive = "$bundle.zip"
     Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $archive -Force
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath "$archive.sha256" -Value "$hash  $(Split-Path -Leaf $archive)" -Encoding Ascii
+    # LF, so that `sha256sum -c` reads the file on Linux too.
+    Set-Content -LiteralPath "$archive.sha256" -Value "$hash  $(Split-Path -Leaf $archive)`n" -Encoding Ascii -NoNewline
     Write-Output $archive
 } finally {
     Pop-Location

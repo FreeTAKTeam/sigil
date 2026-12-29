@@ -6,7 +6,7 @@
 //! | Feature | Backend | Model |
 //! |---|---|---|
 //! | `whisper` (default) | whisper.cpp via `whisper-rs` | a ggml file such as `ggml-base.en.bin` |
-//! | `parakeet` | Sherpa-ONNX offline transducer | a directory with `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` |
+//! | `parakeet` | Sherpa-ONNX offline transducer | a directory with `encoder.int8.onnx`, `encoder.int8.weights`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt` |
 //!
 //! Model paths are always supplied by the caller; this crate has no default
 //! locations.
