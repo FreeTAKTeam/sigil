@@ -11,7 +11,7 @@ This is a pre-release for testing. Read the known limits below before you connec
 - **Retries for unclear commands.** With `--preprocess`, Sigil tries a rejected MECP report, or a transmission with no recognized words, again on cleaned audio. It accepts a retry only for a single report with a spoken severity. It is off by default.
 - **Offline comparison.** `compare-wav` shows what the original and the cleaned audio of your recordings give, without starting the radio or the publisher.
 - **Better Kodiak vocabulary.** MECP revision 12 and contact revision 5 add words that Parakeet misheard in live readings. With them, recordings of a 124-line reading script give 115 correct results for one speaker and 55 for a speaker with a strong accent.
-- **Speech model download.** The model's publisher replaced its archive on 25 December, with the encoder's weights in a separate file. The 0.1.0 wizard refuses the new archive; this version installs it. A model you already have keeps working.
+- **Speech model download.** The model's publisher replaced its archive on 25 December, with the encoder's weights in a separate file. The 0.1.0 wizard refuses the new archive; this version installs it. A model installed earlier is still accepted.
 - **Linux x64 bundle.** Built on Ubuntu 22.04; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12).
 
 **Changed:** the single word "test" no longer sends the MECP code D02, because "theft" was often heard as "test". Say "this is a test".

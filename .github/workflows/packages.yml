@@ -85,7 +85,7 @@ jobs:
           (cd dist && sha256sum -c ./*.sha256)
           mkdir "$RUNNER_TEMP/bundle"
           if [ "$RUNNER_OS" = Windows ]; then
-            unzip -q dist/*.zip -d "$RUNNER_TEMP/bundle"
+            python -m zipfile -e dist/*.zip "$RUNNER_TEMP/bundle"
           else
             tar -C "$RUNNER_TEMP/bundle" -xzf dist/*.tar.gz
           fi
