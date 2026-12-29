@@ -127,7 +127,8 @@ class PublisherTests(unittest.TestCase):
 
     def test_b_watcher_deduplication_retry_and_uncertainty(self):
         with tempfile.TemporaryDirectory() as temp, fabric_stub() as (url, requests):
-            directory = Path(temp)
+            # The watcher keys files by resolved path; a Windows temp path can be a short name.
+            directory = Path(temp).resolve()
             state = directory / "outbox.sqlite3"
             config = directory / "lxmf.toml"
             config.write_text(config_text(url), encoding="utf-8")

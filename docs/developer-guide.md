@@ -192,7 +192,7 @@ Leading IDs (BSS sent on PTT press) are deliberately not used.
 `main.rs` builds one `kodiak_core::Engine` per process. It combines the `DeterministicClassifier` (or, in a build with `--features laya` and `[kodiak].classifier = "laya"`, the `LayaClassifier` in hybrid mode) with a `kodiak-asr` recognizer that loads on the first clip, and the ASR worker calls `Engine::process_audio` for each clip. A failed load is retried on a later clip, at most every 30 s (`ASR_RETRY_INTERVAL`); until then each clip fails with the load error. The activation word and its spellings come from `[kodiak].wake_words`.
 
 - **Whisper.** CPU only, greedy decoding, English, `no_context`, blank and non-speech tokens suppressed.
-- **Parakeet.** Sherpa-ONNX `nemo_transducer`. The model directory needs `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`.
+- **Parakeet.** Sherpa-ONNX `nemo_transducer`. The model directory needs `encoder.int8.onnx`, `encoder.int8.weights`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`. In an archive downloaded before 25 December 2026 the encoder holds its own weights and there is no `encoder.int8.weights`; both forms load.
 - Both backends use up to 4 threads and collapse whitespace in the output.
 - **Result types.** When the first word is not the activation word "Kodiak" (or a misheard form of it before a recognized command), the result is chat. With it, the result is an MECP report, a contact report, an RCH command or a structured rejection. See [docs/kodiak.md](kodiak.md) for the contract, the vocabularies and the limitations.
 
@@ -326,7 +326,7 @@ The Rust tests are hardware-free and synthesize their own signals:
 | `correlation::*` | Trailing-only attribution, ambiguity, gaps, ID sanitizing |
 | `processing::*` | Carrier-tail masking. Telemetry is not blocked by slow ASR, and the trailing ID is attributed end to end. |
 | `setup::*` | A first setup writes settings that `Config::load` accepts, a local-only setup, answers that are not valid are asked again, a second setup keeps unasked settings and comments, nothing is written without the final yes |
-| `model::*` | An archive installs only its pinned files, a wrong or missing file installs nothing, an altered model is reported, a download over local HTTP |
+| `model::*` | An archive installs only its pinned files, a wrong or missing file installs nothing, an altered model is reported, a model from an earlier archive still counts as intact, a download over local HTTP |
 | `identity::*` | Distinct keys, lock exclusivity, restart, backup restore, corruption detection |
 | `telemetry::*` | RCH's decoder reads the REM Telemeter encoding back |
 | `publisher::*` | Loopback Reticulum peer receives signed chat and telemetry from two radio identities, plus a Kodiak RCH command as field 9. A rejected Kodiak command is not sent. Identities survive a restart. The peer's own proof confirms a message, and a radio proves the peer's answer. |

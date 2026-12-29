@@ -66,7 +66,7 @@ The [gateway architecture](docs/architecture.md) covers event correlation, recov
 
 ## Run on Windows
 
-Run these commands from the project directory. Speech is recognized offline with NVIDIA Parakeet TDT v2 (English, 0.6B parameters, INT8) through Sherpa-ONNX. `setup` downloads the model; to install it by hand, extract it to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`, which contains `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`, or pass its directory with `--model`. [Sherpa-ONNX model download](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2) · [NVIDIA Parakeet TDT v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
+Run these commands from the project directory. Speech is recognized offline with NVIDIA Parakeet TDT v2 (English, 0.6B parameters, INT8) through Sherpa-ONNX. `setup` downloads the model; to install it by hand, extract it to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8`, which contains `encoder.int8.onnx`, `encoder.int8.weights`, `decoder.int8.onnx`, `joiner.int8.onnx` and `tokens.txt`, or pass its directory with `--model`. [Sherpa-ONNX model download](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2) · [NVIDIA Parakeet TDT v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
 
 The release executable uses the x64 Visual C++ v14 runtime. [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 
